@@ -1,4 +1,11 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0' }
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '',
+    Justification = 'Pester: variables set in BeforeAll/BeforeEach are read in It blocks, which the analyzer cannot see.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+    Justification = 'Stand-ins for PnP cmdlets declare parameters only so Mock -ParameterFilter can read them.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+    Justification = 'Test helpers and PnP stand-ins change nothing.')]
+param()
 # Run: Invoke-Pester ./scripts/tests -Output Detailed
 
 BeforeAll {
@@ -14,7 +21,7 @@ BeforeAll {
 
     function New-TestDocument([object[]]$GraphMessages) {
         $msgs = foreach ($g in $GraphMessages) { ConvertFrom-GraphMessage -Message $g }
-        New-EvergreenDocument -Messages @($msgs) -Generated $Sample.meta.generated -DaysBack 90
+        ConvertTo-EvergreenDocument -Messages @($msgs) -Generated $Sample.meta.generated -DaysBack 90
     }
     # Round-trips a document through JSON text, the way it comes back from SharePoint.
     function ConvertTo-StoredDocument($Document) { Read-EvergreenJsonText (ConvertTo-EvergreenJson $Document) }
@@ -42,9 +49,9 @@ Describe 'ConvertTo-EvergreenDate' {
     }
 }
 
-Describe 'Get-EvergreenTags (same cases as tools/test)' {
+Describe 'Get-EvergreenTag (same cases as tools/test)' {
     It 'drops Major tags, keeps order, appends the category' {
-        Get-EvergreenTags -Tags 'Major change', 'Admin impact', 'User impact' -Title 'x' -Category 'planForChange' |
+        Get-EvergreenTag -Tags 'Major change', 'Admin impact', 'User impact' -Title 'x' -Category 'planForChange' |
             Should -Be @('Admin impact', 'User impact', 'Plan for change')
     }
     It '<Title> -> <Expected>' -TestCases @(
@@ -58,31 +65,31 @@ Describe 'Get-EvergreenTags (same cases as tools/test)' {
         @{ Title = 'Action required to renew certificates'; Tags = @();             Expected = @() }
         @{ Title = 'Newsletter templates';                  Tags = @();             Expected = @() }
     ) {
-        $r = @(Get-EvergreenTags -Tags $Tags -Title $Title)
+        $r = @(Get-EvergreenTag -Tags $Tags -Title $Title)
         $r.Count | Should -Be $Expected.Count
         if ($Expected.Count) { $r | Should -Be $Expected }
     }
 }
 
-Describe 'Select-EvergreenServices' {
+Describe 'Select-EvergreenService' {
     It 'keeps Graph order when no filter is given' {
-        $r = Select-EvergreenServices -MessageServices 'B', 'A'
+        $r = Select-EvergreenService -MessageServices 'B', 'A'
         $r | Should -Be @('B', 'A')
     }
     It 'puts the first wanted service first and drops unwanted ones' {
-        $r = Select-EvergreenServices -MessageServices 'Exchange Online', 'Microsoft Teams', 'Planner' -Wanted 'Microsoft Teams', 'Exchange Online'
+        $r = Select-EvergreenService -MessageServices 'Exchange Online', 'Microsoft Teams', 'Planner' -Wanted 'Microsoft Teams', 'Exchange Online'
         $r | Should -Be @('Microsoft Teams', 'Exchange Online')
     }
     It 'returns an empty array when nothing is wanted' {
         # Returns its array as one object (leading comma), so no @() here - that would nest it.
-        (Select-EvergreenServices -MessageServices 'Planner' -Wanted 'Microsoft Teams').Count | Should -Be 0
+        (Select-EvergreenService -MessageServices 'Planner' -Wanted 'Microsoft Teams').Count | Should -Be 0
     }
 }
 
 Describe 'Golden: Graph fixture -> same document as the JS-built sample' {
     BeforeAll {
         $msgs = foreach ($g in $Graph) { ConvertFrom-GraphMessage -Message $g }
-        $Doc = New-EvergreenDocument -Messages @($msgs) -Generated $Sample.meta.generated -DaysBack 90 -Generator 'tools/build-sample.mjs' -Sample
+        $Doc = ConvertTo-EvergreenDocument -Messages @($msgs) -Generated $Sample.meta.generated -DaysBack 90 -Generator 'tools/build-sample.mjs' -Sample
     }
     It 'has the same meta' {
         $Doc.meta.generated     | Should -Be (ConvertTo-EvergreenDate $Sample.meta.generated)
@@ -152,17 +159,17 @@ Describe 'Get-EvergreenChangeSet' {
 Describe 'Get-EvergreenContentHash' {
     It 'ignores generated and generator but sees real changes' {
         $a = New-TestDocument $Graph[0..3]
-        $b = New-EvergreenDocument -Messages @($a.messages) -Generated '2030-01-01T00:00:00Z' -DaysBack 90 -Generator 'other'
+        $b = ConvertTo-EvergreenDocument -Messages @($a.messages) -Generated '2030-01-01T00:00:00Z' -DaysBack 90 -Generator 'other'
         Get-EvergreenContentHash $a | Should -Be (Get-EvergreenContentHash $b)
         $c = New-TestDocument $Graph[0..2]
         Get-EvergreenContentHash $a | Should -Not -Be (Get-EvergreenContentHash $c)
     }
 }
 
-Describe 'Move-EvergreenSampleDates' {
+Describe 'Move-EvergreenSampleDate' {
     It 'moves generated to now and keeps the gaps between dates' {
         $now = [DateTime]::SpecifyKind([DateTime]'2031-06-15 10:00:00', 'Utc')
-        $moved = Move-EvergreenSampleDates -Document $Sample -Now $now
+        $moved = Move-EvergreenSampleDate -Document $Sample -Now $now
         $moved.meta.generated | Should -Be '2031-06-15T10:00:00Z'
         $moved.meta.sample | Should -BeTrue
         $origGap  = $SampleNow - (ConvertTo-EvergreenUtc $Sample.messages[0].lastModified)
@@ -181,7 +188,7 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
     BeforeEach {
         Mock Resolve-EvergreenDrive { 'drive-1' }
         Mock Get-EvergreenMessageIndex { @($Graph | ForEach-Object { New-IndexEntry $_ }) }
-        Mock Get-EvergreenAllMessages { $Graph }
+        Mock Get-EvergreenMessageList { $Graph }
         Mock Get-EvergreenOneMessage { $GraphById[$Id] }
         Mock Write-EvergreenFile { $true }
     }
@@ -192,7 +199,7 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
         $r.Status | Should -Be 'Created'
         $r.Added  | Should -Be $Graph.Count
         $r.Total  | Should -Be $Graph.Count
-        Should -Invoke Get-EvergreenAllMessages -Times 1 -Exactly
+        Should -Invoke Get-EvergreenMessageList -Times 1 -Exactly
         Should -Invoke Get-EvergreenMessageIndex -Times 0 -Exactly
         Should -Invoke Write-EvergreenFile -Times 1 -Exactly -ParameterFilter { -not $ETag }
     }
@@ -203,7 +210,7 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
         $r.Status | Should -Be 'Unchanged'
         Should -Invoke Write-EvergreenFile -Times 0 -Exactly
         Should -Invoke Get-EvergreenOneMessage -Times 0 -Exactly
-        Should -Invoke Get-EvergreenAllMessages -Times 0 -Exactly
+        Should -Invoke Get-EvergreenMessageList -Times 0 -Exactly
     }
 
     It 'fetches only the changed message and writes with If-Match' {
@@ -258,7 +265,7 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
         Mock Get-EvergreenMessageIndex { $null }
         $r = Sync-Evergreen @SyncArgs
         $r.Status | Should -Be 'Unchanged'
-        Should -Invoke Get-EvergreenAllMessages -Times 1 -Exactly
+        Should -Invoke Get-EvergreenMessageList -Times 1 -Exactly
     }
 
     It 'rebuilds when the stored file has an unknown schemaVersion' {
@@ -266,7 +273,7 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
         Mock Read-EvergreenFile { [pscustomobject]@{ Exists = $true; ETag = '"e1"'; Document = $old } }
         $r = Sync-Evergreen @SyncArgs
         $r.Status | Should -Be 'Updated'
-        Should -Invoke Get-EvergreenAllMessages -Times 1 -Exactly
+        Should -Invoke Get-EvergreenMessageList -Times 1 -Exactly
         Should -Invoke Write-EvergreenFile -Times 1 -Exactly -ParameterFilter { $Json.StartsWith('{"schemaVersion":1,') }
     }
 }
@@ -362,7 +369,7 @@ Describe 'Set-EvergreenSiteChrome (PnP mocked)' {
     }
 }
 
-Describe 'Get-EvergreenGraphPages (Message Center paging)' {
+Describe 'Get-EvergreenGraphCollection (Message Center paging)' {
     BeforeAll {
         $All = 1..2500 | ForEach-Object { [pscustomobject]@{ id = "MC$(1000000 + $_)" } }
         function Get-Arg([string]$Uri, [string]$Name) { if ($Uri -match "[?&]\`$$Name=(\d+)") { [int]$Matches[1] } else { $null } }
@@ -378,7 +385,7 @@ Describe 'Get-EvergreenGraphPages (Message Center paging)' {
             $top = Get-Arg $Uri 'top'; $skip = [int](Get-Arg $Uri 'skip')
             New-Response ($All | Select-Object -Skip $skip -First $top) $null
         }
-        $r = @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages')
+        $r = @(Get-EvergreenGraphCollection -Uri 'admin/serviceAnnouncement/messages')
         $r.Count | Should -Be 2500
         @($r.id | Select-Object -Unique).Count | Should -Be 2500
         Should -Invoke Invoke-EvergreenGraph -Times 3 -Exactly   # 999 + 999 + 502
@@ -390,14 +397,14 @@ Describe 'Get-EvergreenGraphPages (Message Center paging)' {
             $next = if ($skip + 100 -lt $All.Count) { "https://graph.microsoft.com/v1.0/admin/serviceAnnouncement/messages?`$skiptoken=$($skip + 100)" } else { $null }
             New-Response ($All | Select-Object -Skip $skip -First 100) $next
         }
-        $r = @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages')
+        $r = @(Get-EvergreenGraphCollection -Uri 'admin/serviceAnnouncement/messages')
         $r.Count | Should -Be 2500
         @($r.id | Select-Object -Unique).Count | Should -Be 2500
     }
 
     It 'never asks for pages of 100 (the cause of only ~100 messages)' {
         Mock Invoke-EvergreenGraph { New-Response @([pscustomobject]@{ id = 'MC1' }) $null }
-        $null = Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages?$select=id,lastModifiedDateTime,services'
+        $null = Get-EvergreenGraphCollection -Uri 'admin/serviceAnnouncement/messages?$select=id,lastModifiedDateTime,services'
         Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter {
             $Uri -match '\$select=id,lastModifiedDateTime,services&\$top=999&\$skip=0$'
         }

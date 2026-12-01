@@ -86,6 +86,12 @@
     A summary object: Status (Created | Updated | Unchanged | WrittenToFile), Added, Updated,
     Removed, Total, Location.
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
+    Justification = 'Coloured progress for people running -Install interactively; the summary object is the script output.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'ManagedIdentity',
+    Justification = 'Selects the ManagedIdentity parameter set; read via $PSCmdlet.ParameterSetName.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'DeviceLogin',
+    Justification = 'Selects the Device parameter set; read via $PSCmdlet.ParameterSetName.')]
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Interactive')]
 param(
     [string]$Tenant,
@@ -135,7 +141,7 @@ function Get-EvergreenSchemaVersion { 1 }
 function Get-EvergreenWebPartId { '16e9b84d-23e2-4670-abc9-73ef55a7d534' }
 $script:GetGraphToken = $null   # scriptblock set by Connect-Evergreen
 
-function Get-EvergreenTabDefs {
+function Get-EvergreenTabDefinition {
     @(
         @{ key = 'all';               label = 'All' }
         @{ key = 'critical-high';     label = 'Urgent' }
@@ -185,7 +191,7 @@ function ConvertTo-EvergreenUtc {
     if ($s) { [DateTime]::Parse($s, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) } else { $null }
 }
 
-function Get-EvergreenTags {
+function Get-EvergreenTag {
     <# Display tags: Microsoft's tags minus 'Major...', title keywords, then the category. #>
     param([string[]]$Tags, [string]$Title, [string]$Category)
     $out = [Collections.Generic.List[string]]::new()
@@ -216,7 +222,7 @@ function Get-EvergreenMessageUrl {
     "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/$Id"
 }
 
-function Select-EvergreenServices {
+function Select-EvergreenService {
     <# Returns the message's services, primary first. With a -Wanted list, only wanted services
        are kept and the primary is the first wanted service (in -Wanted order) the message has.
        Returns an empty array when the message has none of the wanted services. #>
@@ -231,7 +237,7 @@ function Select-EvergreenServices {
 function ConvertFrom-GraphMessage {
     <# Graph serviceUpdateMessage -> contract message (ordered). $null if filtered out. #>
     param([Parameter(Mandatory)]$Message, [string[]]$Wanted)
-    $svcs = Select-EvergreenServices -MessageServices @($Message.services) -Wanted $Wanted
+    $svcs = Select-EvergreenService -MessageServices @($Message.services) -Wanted $Wanted
     if ($svcs.Count -eq 0) { return $null }
     $body = if ($Message.body) { [string]$Message.body.content } else { '' }
     [ordered]@{
@@ -241,7 +247,7 @@ function ConvertFrom-GraphMessage {
         services       = $svcs
         severity       = ([string]$Message.severity).ToLowerInvariant()
         isMajor        = [bool]$Message.isMajorChange
-        tags           = @(Get-EvergreenTags -Tags @($Message.tags) -Title $Message.title -Category $Message.category)
+        tags           = @(Get-EvergreenTag -Tags @($Message.tags) -Title $Message.title -Category $Message.category)
         actionRequired = ConvertTo-EvergreenDate $Message.actionRequiredByDateTime
         start          = ConvertTo-EvergreenDate $Message.startDateTime
         end            = ConvertTo-EvergreenDate $Message.endDateTime
@@ -281,7 +287,7 @@ function Test-EvergreenInTab {
     }
 }
 
-function Sort-EvergreenServices {
+function Get-EvergreenSortedServiceName {
     <# Unique, ordinal ignoring case (ties broken ordinally) - matches the JS reference. #>
     param([string[]]$Names)
     $set = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -295,7 +301,7 @@ function Sort-EvergreenServices {
     return , $list.ToArray()
 }
 
-function Sort-EvergreenMessages {
+function Get-EvergreenSortedMessage {
     <# Newest lastModified first, then id (ordinal). #>
     param([object[]]$Messages)
     $list = [Collections.Generic.List[object]]::new()
@@ -308,7 +314,7 @@ function Sort-EvergreenMessages {
     return , $list.ToArray()
 }
 
-function New-EvergreenDocument {
+function ConvertTo-EvergreenDocument {
     <# Builds the whole file, recomputing every derived field (services, tabDefs, meta counts). #>
     param(
         [object[]]$Messages,
@@ -317,8 +323,8 @@ function New-EvergreenDocument {
         [string]$Generator,
         [switch]$Sample
     )
-    $sorted = Sort-EvergreenMessages -Messages $Messages
-    $services = Sort-EvergreenServices -Names @($sorted | ForEach-Object { $_.services })
+    $sorted = Get-EvergreenSortedMessage -Messages $Messages
+    $services = Get-EvergreenSortedServiceName -Names @($sorted | ForEach-Object { $_.services })
 
     $meta = [ordered]@{
         generated     = ConvertTo-EvergreenDate $Generated
@@ -330,7 +336,7 @@ function New-EvergreenDocument {
     if ($Generator) { $meta.generator = $Generator }
     if ($Sample) { $meta.sample = $true }
 
-    $tabs = foreach ($t in Get-EvergreenTabDefs) {
+    $tabs = foreach ($t in Get-EvergreenTabDefinition) {
         [ordered]@{
             key   = $t.key
             label = $t.label
@@ -380,7 +386,7 @@ function Get-EvergreenChangeSet {
         $lm = ConvertTo-EvergreenDate $i.lastModifiedDateTime
         if (-not $lm -or (ConvertTo-EvergreenUtc $lm) -lt $CutoffUtc) { continue }
         if ($Wanted -and $Wanted.Count -gt 0 -and ($i.PSObject.Properties.Name -contains 'services' -or $i -is [Collections.IDictionary])) {
-            if ((Select-EvergreenServices -MessageServices @($i.services) -Wanted $Wanted).Count -eq 0) { continue }
+            if ((Select-EvergreenService -MessageServices @($i.services) -Wanted $Wanted).Count -eq 0) { continue }
         }
         $id = [string]$i.id
         [void]$current.Add($id)
@@ -397,7 +403,7 @@ function Get-EvergreenChangeSet {
     }
 }
 
-function Move-EvergreenSampleDates {
+function Move-EvergreenSampleDate {
     <# Shifts every date in a sample document so meta.generated becomes -Now. #>
     param([Parameter(Mandatory)]$Document, [Parameter(Mandatory)][DateTime]$Now)
     $delta = $Now.ToUniversalTime() - (ConvertTo-EvergreenUtc $Document.meta.generated)
@@ -407,7 +413,7 @@ function Move-EvergreenSampleDates {
         foreach ($f in 'actionRequired', 'start', 'end', 'lastModified') { $n[$f] = & $shift $n[$f] }
         $n
     }
-    New-EvergreenDocument -Messages @($messages) -Generated (ConvertTo-EvergreenDate $Now) -DaysBack ([int]$Document.meta.daysBack) `
+    ConvertTo-EvergreenDocument -Messages @($messages) -Generated (ConvertTo-EvergreenDate $Now) -DaysBack ([int]$Document.meta.daysBack) `
         -Generator "Publish-Evergreen.ps1 $(Get-EvergreenVersion) (sample)" -Sample
 }
 
@@ -457,7 +463,7 @@ function Invoke-EvergreenGraph {
     }
 }
 
-function Get-EvergreenGraphPages {
+function Get-EvergreenGraphCollection {
     <# Every item of a Graph collection. For serviceAnnouncement/messages, $top caps the TOTAL
        returned (no @odata.nextLink beyond it), so asking for pages of 100 silently returned only
        100 messages. This asks for large chunks, follows any nextLink Graph does send, and also
@@ -488,15 +494,15 @@ function Get-EvergreenMessageIndex {
     <# Light listing (no bodies). Falls back to $null if $select isn't honored, in which case
        the caller does a full pull. #>
     try {
-        @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages?$select=id,lastModifiedDateTime,services')
+        @(Get-EvergreenGraphCollection -Uri 'admin/serviceAnnouncement/messages?$select=id,lastModifiedDateTime,services')
     } catch {
         Write-Verbose "Index listing failed, falling back to a full pull: $_"
         $null
     }
 }
 
-function Get-EvergreenAllMessages {
-    @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages')
+function Get-EvergreenMessageList {
+    @(Get-EvergreenGraphCollection -Uri 'admin/serviceAnnouncement/messages')
 }
 
 function Get-EvergreenOneMessage {
@@ -560,14 +566,14 @@ function Get-EvergreenMergedDocument {
     $index = if ($Full) { $null } else { Get-EvergreenMessageIndex }
     $all = $null
     if ($null -eq $index) {
-        $all = Get-EvergreenAllMessages
+        $all = Get-EvergreenMessageList
         $index = $all
     }
     $changes = Get-EvergreenChangeSet -Existing $existing -Index $index -CutoffUtc $cutoff -Wanted $Wanted
 
     $fetched = [Collections.Generic.List[object]]::new()
     if ($changes.ToFetch.Count -gt 0) {
-        if ($null -eq $all -and $changes.ToFetch.Count -gt $FullPullThreshold) { $all = Get-EvergreenAllMessages }
+        if ($null -eq $all -and $changes.ToFetch.Count -gt $FullPullThreshold) { $all = Get-EvergreenMessageList }
         if ($null -ne $all) {
             $want = [Collections.Generic.HashSet[string]]::new([string[]]$changes.ToFetch)
             foreach ($g in $all) { if ($want.Contains([string]$g.id)) { $fetched.Add($g) } }
@@ -580,9 +586,9 @@ function Get-EvergreenMergedDocument {
 
     $generated = ConvertTo-EvergreenDate $NowUtc
     $existingDoc = $null
-    if ($ExistingDocument) { $existingDoc = New-EvergreenDocument -Messages $existing -Generated $generated -DaysBack $DaysBack }
+    if ($ExistingDocument) { $existingDoc = ConvertTo-EvergreenDocument -Messages $existing -Generated $generated -DaysBack $DaysBack }
     [pscustomobject]@{
-        Document = New-EvergreenDocument -Messages $messages -Generated $generated -DaysBack $DaysBack `
+        Document = ConvertTo-EvergreenDocument -Messages $messages -Generated $generated -DaysBack $DaysBack `
                        -Generator "Publish-Evergreen.ps1 $(Get-EvergreenVersion)"
         Existing = $existingDoc
         Added    = $changes.Added
@@ -804,7 +810,7 @@ if (-not $SiteUrl -and $Tenant) {
 $sample = $null
 if ($UseSampleData) {
     $samplePath = Join-Path $PSScriptRoot '..' 'samples' 'evergreen.sample.json'
-    $sample = Move-EvergreenSampleDates -Document (Read-EvergreenJsonText (Get-Content -Raw -LiteralPath $samplePath)) -Now ([DateTime]::UtcNow)
+    $sample = Move-EvergreenSampleDate -Document (Read-EvergreenJsonText (Get-Content -Raw -LiteralPath $samplePath)) -Now ([DateTime]::UtcNow)
 }
 
 if ($OutFile) {

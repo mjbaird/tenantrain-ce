@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in TenantRain CE doesn't work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Please don't paste tenant data**: no tenant names, site URLs, user names,
+        client IDs, tokens or real Message Center exports. Use `Publish-Evergreen.ps1 -UseSampleData` to reproduce if you can.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Publish-Evergreen.ps1 (install / sync)
+        - Evergreen web part
+        - Copilot component / agent
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: Commands you ran (with tenant details removed), pages you opened, prompts you typed.
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error text
+      description: Script summary, warning or error message, browser console errors. Redact anything tenant-specific.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "PowerShell 7.4, PnP.PowerShell 3.1, tenantrain-ce.sppkg 0.1.0, browser"
