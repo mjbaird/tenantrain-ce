@@ -11,7 +11,7 @@ Every message has a **share menu** (⋮ on the row and in the detail drawer), th
 
 | Action | What it does |
 |---|---|
-| Copy link | Copies `<this page>#mc=MC123456`. Opening it filters the page to that message and opens it. |
+| Copy link | Copies `<this page>?env=WebView#mc=MC123456`. Opening it shows the page without SharePoint's suite bar and site header, filtered to that message with the message open. |
 | Copy summary | Copies rich text (bold `MC id \| title \| (services)` line, the message, a *View on dashboard* link) that pastes cleanly into Teams and Outlook. Images inside lists are moved so Teams doesn't drop them. |
 | Copy link to Admin Center | Copies the message's Microsoft 365 admin center link. |
 | Share to Teams | Copies the summary and opens your Teams channel to paste it. Shown only when **Teams channel link** is set in the web part settings. |
@@ -58,8 +58,8 @@ What the user sees:
 - **Grounding**: up to 40 on-screen messages are shared with Copilot as model context (`updateModelContextAsync`).
   Follow-ups like "which of these need action?" are then answered from the real data. Sample data is labelled as such.
 - **Links** open through the Copilot host (`openLinkAsync`).
-- **Share** links point at `/sites/TenantRainCE/SitePages/evergreen.aspx`, because there's no page URL inside
-  Copilot.
+- **Share** links point at `/sites/TenantRainCE/SitePages/evergreen.aspx?env=WebView`, because there's no page URL
+  inside Copilot.
 
 Data comes from the same `evergreen.json` as the web part (the convention path on the current tenant), read with the
 user's permissions. The card renders immediately and shows **Loading…**. If there's no answer within 15 seconds, it

@@ -772,13 +772,13 @@ function Install-EvergreenPage {
         $hasPart = @(Get-PnPPageComponent -Page $PageName -ErrorAction SilentlyContinue |
             Where-Object { [string]$_.WebPartId -eq $webPartId }).Count -gt 0
         if ($hasPart) {
-            Write-Host "Page ready: $pageUrl" -ForegroundColor DarkGray
+            Write-Host "Page ready: $pageUrl?env=WebView" -ForegroundColor DarkGray
             return
         }
         if ($PSCmdlet.ShouldProcess($pageUrl, 'Add the Evergreen web part and publish')) {
             Add-PnPPageWebPart -Page $PageName -Component $webPartId -ErrorAction Stop | Out-Null
             Set-PnPPage -Identity $PageName -Publish -ErrorAction Stop | Out-Null
-            Write-Host "Published $pageUrl with the Evergreen web part" -ForegroundColor Green
+            Write-Host "Published $pageUrl with the Evergreen web part. Open it without SharePoint's bars: $pageUrl?env=WebView" -ForegroundColor Green
         }
     } catch {
         Write-Warning "Couldn't finish $pageUrl ($($_.Exception.Message)). $hint"

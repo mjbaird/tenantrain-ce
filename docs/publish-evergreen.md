@@ -179,8 +179,10 @@ SharePoint draws three bands above the dashboard. Here's what each one allows.
 | SharePoint suite bar (app launcher, search, settings) | No supported setting hides it on a normal page. Two clean ways around it: open Evergreen as a **Teams app** (the web part supports Teams, with no SharePoint chrome at all), or try the page with **`?env=WebView`** (see below). |
 | Microsoft 365 app bar (left edge) | Controlled by Microsoft 365, not the site. |
 
-`…/SitePages/evergreen.aspx?env=WebView` is the view SharePoint uses for embedded pages; it hides the suite bar and site
-header. Microsoft doesn't document it for this purpose, so check it in your tenant before relying on it. We avoid hiding
+`…/SitePages/evergreen.aspx?env=WebView` is the view SharePoint uses for embedded pages. It hides the suite bar and
+site header. **Every link Evergreen creates uses it**: shared links, copied summaries, emails and Copilot. `-Install` prints
+the page address with it too. Microsoft doesn't document it for this purpose; if it ever stops working, remove it in
+one place, `DASHBOARD_LINK_PARAMS` in `spfx/src/evergreen/share.ts`. We avoid hiding
 SharePoint's own elements with injected CSS: it breaks without warning when SharePoint changes.
 
 ## Not yet included
