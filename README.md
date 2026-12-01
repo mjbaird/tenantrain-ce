@@ -15,6 +15,19 @@ The rest of this README covers **Evergreen**.
 > **Status:** early development. The script, web part and Copilot component are built and tested locally, but not
 > yet in a live tenant. See the [plan](docs/plan.md).
 
+## Screenshots
+
+All screenshots use the synthetic sample data.
+
+| | |
+|---|---|
+| ![Evergreen web part](docs/images/evergreen-web-part.png) | ![Message detail](docs/images/evergreen-detail.png) |
+| **Web part:** grouped by service, filters on the left, act-by dates on the right | **Detail:** the full message, sanitized, with a link to the admin center |
+| ![Share menu](docs/images/evergreen-share.png) | ![Dark theme](docs/images/evergreen-dark.png) |
+| **Share:** copy link, copy summary for Teams, Admin Center link, email | **Themes:** eight looks, remembered per browser |
+| ![Copilot inline card](docs/images/copilot-inline.png) | ![Copilot full screen](docs/images/copilot-fullscreen.png) |
+| **Copilot:** "Anything urgent or retiring?" as a summary card | **Copilot, expanded:** the full dashboard, plus *Ask Copilot about this* |
+
 ## What's in the box
 
 | Piece | What it does |

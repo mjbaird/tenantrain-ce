@@ -46,12 +46,12 @@ jobs:
           Set-PSRepository PSGallery -InstallationPolicy Trusted
           if (-not (Get-Module -ListAvailable Pester | Where-Object Version -ge '5.5.0')) { Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force }
           if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Scope CurrentUser -Force }
-      - name: PSScriptAnalyzer (errors fail the build)
+      - name: PSScriptAnalyzer (any finding fails the build)
         shell: pwsh
         run: |
           $r = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error, Warning
           $r | Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize -Wrap | Out-String -Width 200
-          if ($r | Where-Object Severity -eq 'Error') { throw 'PSScriptAnalyzer reported errors' }
+          if ($r) { throw "PSScriptAnalyzer reported $(@($r).Count) finding(s). Fix them, or suppress with a justification." }
       - name: Pester
         shell: pwsh
         run: |
@@ -99,3 +99,19 @@ jobs:
           name: tenantrain-ce-copilot-agent
           path: spfx/teams/tenantrain-ce.zip
           if-no-files-found: error
+
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # the action lists a pull request's commits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+          GITLEAKS_ENABLE_SUMMARY: true
