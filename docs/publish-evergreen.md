@@ -60,6 +60,7 @@ deploying. It finishes the page and leaves everything else as it is.
 | Library | Creates `Evergreen`, with version history capped at `-MaxVersions` (default 10) |
 | Readers | `-Readers` adds to the site's Visitors group: `Everyone` (all internal users) and/or users/groups. **Default: nobody** — see below |
 | Sync identity | `-SyncAppId` is granted **Write on this site only** (Sites.Selected) |
+| Site chrome | Makes room for the dashboard: minimal header, no site title, no site navigation, no footer. Skip with `-KeepSiteChrome`. See [More room for the dashboard](#more-room-for-the-dashboard) |
 | Page | Creates `SitePages/evergreen.aspx` (full-page app) with the Evergreen web part and publishes it. Shared links open here. `-PageName` overrides |
 | Data | Full pull from Message Center, then writes `evergreen.json` |
 
@@ -152,7 +153,7 @@ without writing.
 | `-Rebuild` | | Ignore the stored file; full pull |
 | `-UseSampleData` | | Publish the synthetic sample with dates shifted to now |
 | `-OutFile` | | Write locally instead of to SharePoint |
-| `-Readers`, `-SyncAppId`, `-SyncAppDisplayName`, `-MaxVersions`, `-SiteTitle`, `-PageName` | | `-Install` only (`-SiteTitle` default "TenantRain CE", `-PageName` default `evergreen`) |
+| `-Readers`, `-SyncAppId`, `-SyncAppDisplayName`, `-MaxVersions`, `-SiteTitle`, `-PageName`, `-KeepSiteChrome` | | `-Install` only (`-SiteTitle` default "TenantRain CE", `-PageName` default `evergreen`) |
 | `-ClientId` | | Interactive / device code / certificate sign-in |
 | `-CertificatePath` + `-CertificatePassword`, or `-Thumbprint` | | App-only certificate auth |
 | `-ManagedIdentity` [+ `-UserAssignedManagedIdentityClientId`] | | Managed identity |
@@ -167,6 +168,20 @@ without writing.
 | `Library 'Evergreen' not found` | Run `-Install` first, or pass `-LibraryName` |
 | `Interactive sign-in needs -ClientId` | Register an app (step 1) and pass its client ID |
 | Warning `changed while syncing` | Another run wrote the file at the same time; it retries automatically |
+
+## More room for the dashboard
+
+SharePoint draws three bands above the dashboard. Here's what each one allows.
+
+| Band | What you can do |
+|---|---|
+| Site header (logo, title) and site navigation | `-Install` sets a minimal header and hides the title, navigation and footer. To change it later: ⚙ Settings → *Change the look* → *Header* / *Navigation* / *Footer*. Re-running `-Install` reapplies it; `-KeepSiteChrome` leaves it alone. |
+| SharePoint suite bar (app launcher, search, settings) | No supported setting hides it on a normal page. Two clean ways around it: open Evergreen as a **Teams app** (the web part supports Teams, with no SharePoint chrome at all), or try the page with **`?env=WebView`** (see below). |
+| Microsoft 365 app bar (left edge) | Controlled by Microsoft 365, not the site. |
+
+`…/SitePages/evergreen.aspx?env=WebView` is the view SharePoint uses for embedded pages; it hides the suite bar and site
+header. Microsoft doesn't document it for this purpose, so check it in your tenant before relying on it. We avoid hiding
+SharePoint's own elements with injected CSS: it breaks without warning when SharePoint changes.
 
 ## Not yet included
 

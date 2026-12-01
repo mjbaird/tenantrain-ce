@@ -20,6 +20,16 @@ const EXTRA_CSS: string = `
 .evg-ce .mcd-open:hover { text-decoration: underline; }
 .evg-ce .mc-act { color: var(--risk); font-weight: 600; }
 .evg-ce .mc-drawer-scrim { position: fixed; inset: 0; background: rgba(8,15,30,.35); z-index: 150; }
+/* Fixed overlays start under the Evergreen masthead wherever it is on screen. The dashboard
+   assumed the masthead sits at the top of the window; inside SharePoint the suite bar and site
+   header sit above it. --evg-fixed-top is measured live by EvergreenApp; --mast-h stays the
+   masthead's own height (used by the sticky rail). */
+.evg-ce .mc-drawer { top: var(--evg-fixed-top, var(--mast-h)); height: calc(100% - var(--evg-fixed-top, var(--mast-h))); }
+.evg-ce .mc-scrim { inset: var(--evg-fixed-top, var(--mast-h)) 0 0 0; }
+@media (max-width: 900px) {
+  .evg-ce .layout .filter-rail { top: var(--evg-fixed-top, var(--mast-h)); max-height: calc(100% - var(--evg-fixed-top, var(--mast-h))); }
+  .evg-ce .rail-scrim.open { inset: var(--evg-fixed-top, var(--mast-h)) 0 0 0; }
+}
 .evg-ce .detail .body img { max-width: 100%; height: auto; }
 .evg-ce .row-side .mc-act { font-size: .74rem; white-space: nowrap; }
 /* Message-body tables: the dashboard's global table rules, scoped to the drawer. */
