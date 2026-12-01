@@ -33,7 +33,7 @@ const Host: React.FC<{ load: Parameters<typeof EvergreenCopilotView>[0]['load'] 
     theme: q.get('theme') === 'dark' ? 'dark' : 'light', displayMode: mode, availableDisplayModes: ['inline', 'fullscreen']
   };
   const view = <EvergreenCopilotView load={load} args={args} hostContext={host} bridge={bridge}
-    shareBaseUrl="https://contoso.sharepoint.com/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx"
+    shareBaseUrl="https://contoso.sharepoint.com/sites/TenantRainCE/SitePages/evergreen.aspx"
     openMessageId={openId} onExpand={(id) => { setOpenId(id); setMode('fullscreen'); }} />;
   return mode === 'fullscreen'
     ? <div id="frame" className="full">{view}</div>

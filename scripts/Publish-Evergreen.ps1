@@ -16,7 +16,8 @@
         a GitHub Actions runner, your laptop.
 
     -Install (run once, interactively, as a SharePoint admin):
-        Creates the site (default /sites/TR-Evergreen-CE), the Evergreen library with a version
+        Creates the site (default /sites/TenantRainCE, shared by future TenantRain community editions),
+        the page SitePages/evergreen.aspx, the Evergreen library with a version
         limit, optional read access, an optional Sites.Selected grant for the scheduled identity,
         and the first evergreen.json.
 
@@ -26,7 +27,7 @@
     Tenant short name, e.g. 'contoso' for contoso.sharepoint.com. Used to build the default site
     URL and, with certificate auth, the tenant domain (contoso.onmicrosoft.com).
 .PARAMETER SiteUrl
-    Full site URL. Overrides the default https://<Tenant>.sharepoint.com/sites/TR-Evergreen-CE.
+    Full site URL. Overrides the default https://<Tenant>.sharepoint.com/sites/TenantRainCE.
 .PARAMETER LibraryName
     Document library that holds the data file. Default 'Evergreen'.
 .PARAMETER FileName
@@ -100,7 +101,8 @@ param(
     [string]$SyncAppId,
     [string]$SyncAppDisplayName = 'Evergreen CE sync',
     [ValidateRange(1, 50000)][int]$MaxVersions = 10,
-    [string]$SiteTitle = 'Evergreen',
+    [string]$SiteTitle = 'TenantRain CE',
+    [string]$PageName = 'evergreen',
 
     [Parameter(ParameterSetName = 'Interactive')]
     [Parameter(ParameterSetName = 'Device')]
@@ -125,6 +127,8 @@ $ErrorActionPreference = 'Stop'
 # the script runs and when tests dot-source it.
 function Get-EvergreenVersion { '0.1.0' }
 function Get-EvergreenSchemaVersion { 1 }
+# Manifest id of the Evergreen web part (spfx/src/webparts/evergreen/EvergreenWebPart.manifest.json).
+function Get-EvergreenWebPartId { '16e9b84d-23e2-4670-abc9-73ef55a7d534' }
 $script:GetGraphToken = $null   # scriptblock set by Connect-Evergreen
 
 function Get-EvergreenTabDefs {
@@ -654,7 +658,7 @@ function Install-Evergreen {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName,
           [Parameter(Mandatory)][hashtable]$Auth, [string]$SiteTitle, [int]$MaxVersions,
-          [string[]]$Readers, [string]$SyncAppId, [string]$SyncAppDisplayName)
+          [string[]]$Readers, [string]$SyncAppId, [string]$SyncAppDisplayName, [string]$PageName = 'evergreen')
 
     $root = ([Uri]$SiteUrl).GetLeftPart([UriPartial]::Authority)
     Write-Host "Connecting to $root ..." -ForegroundColor Cyan
@@ -697,6 +701,40 @@ function Install-Evergreen {
         & $grant -AppId $SyncAppId -DisplayName $SyncAppDisplayName -Site $SiteUrl -Permissions Write | Out-Null
         Write-Host "Granted $SyncAppDisplayName ($SyncAppId) Write on $SiteUrl" -ForegroundColor Green
     }
+
+    Install-EvergreenPage -SiteUrl $SiteUrl -PageName $PageName
+}
+
+function Install-EvergreenPage {
+    <# SitePages/<PageName>.aspx as a full-page app hosting the Evergreen web part. Shared links
+       (web part and Copilot) point here. Needs evergreen-ce.sppkg deployed to the tenant app
+       catalog first; without it, says so and carries on. Safe to re-run. #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$SiteUrl, [string]$PageName = 'evergreen')
+    $webPartId = Get-EvergreenWebPartId
+    $pageUrl = "$($SiteUrl.TrimEnd('/'))/SitePages/$PageName.aspx"
+    $hint = "Deploy evergreen-ce.sppkg to the tenant app catalog (enable it for all sites), then run -Install again to create $pageUrl."
+    try {
+        $page = Get-PnPPage -Identity $PageName -ErrorAction SilentlyContinue
+        if (-not $page) {
+            if (-not $PSCmdlet.ShouldProcess($pageUrl, 'Create full-page app page')) { return }
+            $page = Add-PnPPage -Name $PageName -Title 'Evergreen' -LayoutType SingleWebPartAppPage -ErrorAction Stop
+            Write-Host "Created page $pageUrl" -ForegroundColor Green
+        }
+        $hasPart = @(Get-PnPPageComponent -Page $PageName -ErrorAction SilentlyContinue |
+            Where-Object { [string]$_.WebPartId -eq $webPartId }).Count -gt 0
+        if ($hasPart) {
+            Write-Host "Page ready: $pageUrl" -ForegroundColor DarkGray
+            return
+        }
+        if ($PSCmdlet.ShouldProcess($pageUrl, 'Add the Evergreen web part and publish')) {
+            Add-PnPPageWebPart -Page $PageName -Component $webPartId -ErrorAction Stop | Out-Null
+            Set-PnPPage -Identity $PageName -Publish -ErrorAction Stop | Out-Null
+            Write-Host "Published $pageUrl with the Evergreen web part" -ForegroundColor Green
+        }
+    } catch {
+        Write-Warning "Couldn't finish $pageUrl ($($_.Exception.Message)). $hint"
+    }
 }
 
 # =====================================================================================
@@ -712,7 +750,7 @@ $auth = @{ Mode = $PSCmdlet.ParameterSetName; ClientId = $ClientId; CertificateP
 
 if (-not $SiteUrl -and $Tenant) {
     $short = ($Tenant -split '\.')[0]
-    $SiteUrl = "https://$short.sharepoint.com/sites/TR-Evergreen-CE"
+    $SiteUrl = "https://$short.sharepoint.com/sites/TenantRainCE"
 }
 
 $sample = $null
@@ -740,7 +778,7 @@ if (-not $SiteUrl) { throw 'Specify -Tenant (e.g. contoso) or -SiteUrl.' }
 
 if ($Install) {
     Install-Evergreen -SiteUrl $SiteUrl -LibraryName $LibraryName -Auth $auth -SiteTitle $SiteTitle -MaxVersions $MaxVersions `
-        -Readers $Readers -SyncAppId $SyncAppId -SyncAppDisplayName $SyncAppDisplayName
+        -Readers $Readers -SyncAppId $SyncAppId -SyncAppDisplayName $SyncAppDisplayName -PageName $PageName
 } else {
     Connect-Evergreen -Url $SiteUrl -Auth $auth
 }

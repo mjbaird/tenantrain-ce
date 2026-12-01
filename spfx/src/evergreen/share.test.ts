@@ -11,8 +11,8 @@ const m: IEvergreenMessage = {
 
 describe('deep links', () => {
   it('builds <page>#mc=<id>, replacing any existing hash and keeping the query', () => {
-    expect(deepLink('MC1', 'https://contoso.sharepoint.com/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx?debug=1#mc=MC2'))
-      .toBe('https://contoso.sharepoint.com/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx?debug=1#mc=MC1');
+    expect(deepLink('MC1', 'https://contoso.sharepoint.com/sites/TenantRainCE/SitePages/evergreen.aspx?debug=1#mc=MC2'))
+      .toBe('https://contoso.sharepoint.com/sites/TenantRainCE/SitePages/evergreen.aspx?debug=1#mc=MC1');
   });
   it('parses #mc= and ?mc= links, case-insensitively', () => {
     expect(parseDeepLink('https://x/p.aspx#mc=MC123456')).toBe('MC123456');

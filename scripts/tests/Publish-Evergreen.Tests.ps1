@@ -174,7 +174,7 @@ Describe 'Move-EvergreenSampleDates' {
 
 Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
     BeforeAll {
-        $Site = 'https://contoso.sharepoint.com/sites/TR-Evergreen-CE'
+        $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
         $SyncArgs = @{ SiteUrl = $Site; LibraryName = 'Evergreen'; FileName = 'evergreen.json'; DaysBack = 90; NowUtc = $SampleNow }
         $Stored = ConvertTo-StoredDocument (New-TestDocument $Graph)
     }
@@ -282,5 +282,59 @@ Describe 'Offline run: -UseSampleData -OutFile' {
         $doc.meta.sample | Should -BeTrue
         $doc.meta.totalMessages | Should -Be $Sample.meta.totalMessages
         ((Get-Date).ToUniversalTime() - (ConvertTo-EvergreenUtc $doc.meta.generated)).TotalMinutes | Should -BeLessThan 5
+    }
+}
+
+Describe 'Install-EvergreenPage (PnP mocked)' {
+    BeforeAll {
+        # PnP.PowerShell isn't installed in CI; stand-ins so Pester can mock them.
+        function Get-PnPPage { param($Identity) }
+        function Add-PnPPage { param($Name, $Title, $LayoutType) }
+        function Get-PnPPageComponent { param($Page) }
+        function Add-PnPPageWebPart { param($Page, $Component) }
+        function Set-PnPPage { param($Identity, [switch]$Publish) }
+        $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
+        $WpId = Get-EvergreenWebPartId
+    }
+    BeforeEach {
+        Mock Add-PnPPage { [pscustomobject]@{ Name = $Name } }
+        Mock Add-PnPPageWebPart { }
+        Mock Set-PnPPage { }
+    }
+
+    It 'uses the same web part id as the SPFx manifest' {
+        $raw = Get-Content -Raw (Join-Path $RepoRoot 'spfx' 'src' 'webparts' 'evergreen' 'EvergreenWebPart.manifest.json')
+        ([regex]::Match($raw, '"id"\s*:\s*"([0-9a-f-]+)"')).Groups[1].Value | Should -Be $WpId
+    }
+    It 'creates evergreen.aspx as a full-page app, adds the web part and publishes' {
+        Mock Get-PnPPage { $null }
+        Mock Get-PnPPageComponent { @() }
+        Install-EvergreenPage -SiteUrl $Site
+        Should -Invoke Add-PnPPage -Times 1 -Exactly -ParameterFilter { $Name -eq 'evergreen' -and $LayoutType -eq 'SingleWebPartAppPage' }
+        Should -Invoke Add-PnPPageWebPart -Times 1 -Exactly -ParameterFilter { $Component -eq $WpId }
+        Should -Invoke Set-PnPPage -Times 1 -Exactly -ParameterFilter { $Publish }
+    }
+    It 'leaves a finished page alone' {
+        Mock Get-PnPPage { [pscustomobject]@{ Name = 'evergreen' } }
+        Mock Get-PnPPageComponent { @([pscustomobject]@{ WebPartId = $WpId }) }
+        Install-EvergreenPage -SiteUrl $Site
+        Should -Invoke Add-PnPPage -Times 0 -Exactly
+        Should -Invoke Add-PnPPageWebPart -Times 0 -Exactly
+    }
+    It 'adds the web part to an existing page that lacks it' {
+        Mock Get-PnPPage { [pscustomobject]@{ Name = 'evergreen' } }
+        Mock Get-PnPPageComponent { @() }
+        Install-EvergreenPage -SiteUrl $Site
+        Should -Invoke Add-PnPPage -Times 0 -Exactly
+        Should -Invoke Add-PnPPageWebPart -Times 1 -Exactly
+    }
+    It 'warns (does not fail) when the package is not deployed yet' {
+        Mock Get-PnPPage { $null }
+        Mock Get-PnPPageComponent { @() }
+        Mock Add-PnPPageWebPart { throw 'Component not found' }
+        $out = Install-EvergreenPage -SiteUrl $Site 3>&1   # warning stream -> output; would throw if it failed
+        ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' |
+            Should -Match 'Deploy evergreen-ce.sppkg'
+        Should -Invoke Set-PnPPage -Times 0 -Exactly
     }
 }
