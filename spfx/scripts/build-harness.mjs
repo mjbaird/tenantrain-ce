@@ -15,10 +15,10 @@ for (const [entry, file] of [['main.tsx', 'app.js'], ['copilot.tsx', 'copilot.js
   });
 }
 writeFileSync(out + 'index.html', `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Evergreen CE harness</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Evergreen (TenantRain CE) harness</title>
 <style>html,body{margin:0;padding:0;min-height:100%}#app,.evg-ce{min-height:100vh}</style></head><body><div id="app"></div><script src="app.js"></script></body></html>`);
 writeFileSync(out + 'copilot.html', `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Evergreen CE - Copilot harness</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>TenantRain CE - Copilot harness</title>
 <style>html,body{margin:0;padding:0;font-family:Segoe UI,system-ui,sans-serif;background:#f5f5f5}
 .chat{max-width:760px;margin:24px auto;padding:0 16px}.bubble{background:#fff;border-radius:12px;padding:12px 16px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #frame.inline{border-radius:12px;overflow:hidden}#frame.full{min-height:100vh}</style></head>

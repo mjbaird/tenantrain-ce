@@ -1,4 +1,4 @@
-# Evergreen Community Edition — plan
+# TenantRain Community Edition — Evergreen plan
 
 _Drafted 2026-12-01. Status: planning. (Internal notes on porting from the private TenantRain repos are kept there, not here.)_
 
@@ -12,13 +12,17 @@ community sample repos.
 
 ## Name
 
-**Evergreen Community Edition** ("Evergreen CE"), credited "by TenantRain".
+**TenantRain Community Edition** ("TenantRain CE") is the umbrella: one site, one SPFx package, one Copilot
+agent. **Evergreen** is its first dashboard; Pulse and a home page come later.
 
 | Artifact | Name |
 |---|---|
+| Site | `/sites/TenantRainCE` (title "TenantRain CE"); Evergreen page `SitePages/evergreen.aspx` |
+| SPFx package | `tenantrain-ce.sppkg`; web parts in the toolbox group "TenantRain CE" |
+| Copilot agent | "TenantRain CE" (`teams/tenantrain-ce.zip`); Evergreen's tool is `ShowEvergreenMessages` |
 | Repo | `tenantrain-ce` (renamed from `tr-evergreen-community`; one repo for all TenantRain community editions; starts **private**, made public later — MIT, no tenant data ever committed) |
 | PnP sample folder | `react-copilot-evergreen-message-center` |
-| Script | `Publish-Evergreen.ps1` |
+| Script | `Publish-Evergreen.ps1` (one script per dashboard) |
 
 ## Scope
 

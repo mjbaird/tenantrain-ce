@@ -87,7 +87,7 @@ export const Masthead: React.FC<IMastheadProps> = (p) => {
                 </a>
               )}
               <a className="gear-menu-item" role="menuitem" href="https://github.com/mjbaird/tenantrain-ce"
-                target="_blank" rel="noopener noreferrer" onClick={viaHost}>About Evergreen CE</a>
+                target="_blank" rel="noopener noreferrer" onClick={viaHost}>About TenantRain CE</a>
             </div>
             {lookOpen && (
               <div className="lookmenu" role="menu" aria-label="Change the look">

@@ -1,8 +1,8 @@
 {
-  "name": "evergreen-ce",
+  "name": "tenantrain-ce",
   "version": "0.1.0",
   "private": true,
-  "description": "Evergreen Community Edition — Microsoft 365 Message Center web part and Copilot component",
+  "description": "TenantRain Community Edition \u2014 SPFx web parts and Copilot components (Evergreen; Pulse to come)",
   "license": "MIT",
   "engines": {
     "node": ">=22.14.0 <23.0.0 || >=24.0.0 <25.0.0 || >=26.0.0 <27.0.0"

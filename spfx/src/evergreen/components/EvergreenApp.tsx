@@ -175,7 +175,7 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
           </div>
 
           <footer className="evg-footer">
-            Evergreen Community Edition · {doc.meta.totalMessages} messages from the last {doc.meta.daysBack} days
+            Evergreen · TenantRain CE · {doc.meta.totalMessages} messages from the last {doc.meta.daysBack} days
           </footer>
         </div>
       </div>
