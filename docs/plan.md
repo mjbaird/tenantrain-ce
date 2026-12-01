@@ -1,0 +1,153 @@
+# Evergreen Community Edition — plan
+
+_Drafted 2026-12-01. Status: planning. (Internal notes on porting from the private TenantRain repos are kept there, not here.)_
+
+A pared-down, open-source Evergreen (Microsoft 365 Message Center dashboard) for the
+Microsoft 365 community: a PowerShell publish/sync script, a full-screen SPFx web part, and a
+SharePoint Copilot component. The rest of the TenantRain suite stays private; CE is a strict
+subset so the suite remains a drop-in upgrade.
+
+**Target:** demo on the Microsoft 365 community call (date TBD) + a contribution to the PnP
+community sample repos.
+
+## Name
+
+**Evergreen Community Edition** ("Evergreen CE"), credited "by TenantRain".
+
+| Artifact | Name |
+|---|---|
+| Repo | `tr-evergreen-community` (new; starts **private**, made public later — MIT, no tenant data ever committed) |
+| PnP sample folder | `react-copilot-evergreen-message-center` |
+| Script | `Publish-Evergreen.ps1` |
+
+## Scope
+
+**In:** Message Center items (last `DaysBack` days), tabs/categories, service filters, search,
+sort, detail drawer with published/updated dates, theme picker, "new since last visit",
+compact + fullscreen Copilot views.
+
+**Out (suite only):** MCNotes review tracking, service owners / assignments, Planner,
+assignee alerts / Power Automate flow, dashboard prefs list, RSS news panel (easy later add —
+no lists needed), Pulse / Tempest / Chinook.
+
+Per-user state (theme, last visit) lives in `localStorage` — **no SharePoint lists**.
+
+## Data location — convention, not configuration
+
+Goal: **no tenant-wide settings** in the default path, and **no recompiling or patching the
+`.sppkg`** per tenant.
+
+- The data file lives at a fixed **server-relative** path:
+  `/sites/TR-Evergreen-CE/Evergreen/evergreen.json`.
+- The tenant origin is resolved at runtime, so the package never contains `contoso.sharepoint.com`:
+  ```ts
+  const origin = new URL(this.context.pageContext.web.absoluteUrl).origin;
+  ```
+- `Publish-Evergreen.ps1 -Install` creates the site at that path, which is what makes the
+  convention reliable.
+
+**Lookup order (web part and Copilot component):**
+
+1. Explicit `dataUrl` — web part property pane, or a Copilot tool argument.
+2. Convention path `/sites/TR-Evergreen-CE/Evergreen/evergreen.json`.
+3. Bundled sample data + a "Not configured — run `Publish-Evergreen.ps1 -Install`" banner.
+
+**Optional, documented only:** for people who relocate the data _and_ want Copilot to find it,
+`Set-PnPStorageEntity -Key 'EvergreenCE.DataUrl'` (tenant property, set once from the app
+catalog site) can be inserted as step 1b. Nothing depends on it.
+
+**Rejected:** patching the default `dataUrl` inside the `.sppkg` from PowerShell. Technically
+possible (it's a zip) but manifests are duplicated in the feature XML, undocumented, breaks
+across SPFx versions, must be redone every upgrade, and will be flagged in PnP review.
+
+**Caveat:** multi-geo tenants can have the data on a different geo's origin than the page —
+handled by an explicit full `dataUrl` override.
+
+## Phases
+
+### Phase 0 — Setup
+- Create `tr-evergreen-community` as a **private** repo (MIT, README skeleton, `.gitignore` for configs and real JSON exports). Treat every commit as public: making it public exposes full history.
+- Before going public: scan history for secrets/tenant IDs (e.g. gitleaks), add issue/PR templates, check no workflow exposes secrets to forked PRs.
+- Lock the scope above.
+
+### Phase 1 — Data contract (CE v1)
+- `messages`, `services`, `tabDefs`, `meta { schemaVersion, lastSync, daysBack, generator }`.
+- Drop `planner`, `assignees`, `notify*`, `account`, `tenantId`, `spSiteUrl`.
+- Must stay a **subset** of the suite's schema.
+- Ship a generic sample fixture (not a real tenant export).
+
+### Phase 2 — `Publish-Evergreen.ps1`
+
+**`-Install`** (interactive, SharePoint admin; idempotent — reuses anything that exists):
+1. Create `/sites/TR-Evergreen-CE` communication site (`New-PnPSite`); `-SiteUrl` overrides.
+2. Create the `Evergreen` library with a low major-version limit.
+3. Grant read to the chosen audience (default: Everyone except external users; overridable) —
+   see "Message Center visibility" below.
+4. Grant the sync identity write on _this site only_
+   (`Grant-PnPAzureADAppSitePermission`, Sites.Selected).
+5. Write the initial `evergreen.json` (full pull).
+6. Deploy the `.sppkg` (optional switch) and create a full-page app page hosting the web part.
+
+**Default run (scheduled sync)** — no local disk:
+1. Read `evergreen.json` from the library into memory **with its eTag**.
+2. Query Graph Message Center for items changed since `meta.lastSync` (minus an overlap window).
+3. Upsert by MC id; drop items older than `DaysBack`.
+4. Hash the result; **skip the write if unchanged** (keeps version history small).
+5. `PUT` the content back with `If-Match: <eTag>`; on 412, re-read and retry.
+
+> SharePoint can't patch bytes inside a file — "in place" means read → merge in memory → rewrite
+> the same file. Same URL, no local storage, incremental and cheap.
+
+**`-Rebuild`** — full pull (missing file or `schemaVersion` change).
+**`-UseSampleData`** — demo mode, no tenant calls (use on the community call).
+
+**Auth:** interactive, certificate (app-only), or **managed identity** (Azure Automation,
+PowerShell 7.4 + PnP.PowerShell). Permissions: Graph `ServiceMessage.Read.All` (application) +
+`Sites.Selected`. Users must register their own Entra app (the shared PnP multi-tenant app is
+retired) — provide a one-liner and least-privilege docs.
+
+### Phase 3 — Full-screen SPFx web part
+- `supportedHosts`: `SharePointFullPage` (single-part app page) + `SharePointWebPart`.
+- Port the **current** Evergreen UI: masthead, left filter rail, grouped list, detail drawer
+  (published/updated dates), theme picker.
+- Port strategy: the current UI is vanilla HTML/CSS/JS generated by the TenantRain Evergreen dashboard.
+  Lift its CSS verbatim under a root scope class and write React components that emit the same
+  DOM/class names — pixel-faithful with minimal restyling.
+- Sanitize Message Center body HTML (DOMPurify or equivalent).
+
+### Phase 4 — Copilot component
+- **Spike first (≈1 hour):**
+  - Log `pageContext` in the Copilot host; confirm the tenant origin resolves and the
+    convention path loads.
+  - Confirm whether Copilot components/agents require the **tenant** app catalog (expected) or
+    can work from a site collection app catalog. The web part alone can use a site collection
+    app catalog on `/sites/TR-Evergreen-CE`.
+- Inline: KPIs + top items; fullscreen: same app as the web part.
+- **Tool arguments for filters** (service, tag, severity, text, date window) so prompts like
+  "show me Teams retirements next quarter" open pre-filtered.
+- Declarative agent with conversation starters.
+- Watch payload size in the canvas (~2 MB today); if slow, split into an index file +
+  lazy-loaded bodies.
+
+### Phase 5 — Community packaging
+- README, screenshots, demo script/recording.
+- Submit the web part/Copilot sample to the PnP SPFx samples repo and the script to the PnP
+  script samples repo (confirm preferred home with the community call hosts).
+
+## Risks / things not to forget
+
+1. **Custom script deprecation** — no generated `.aspx` shell; the "shell" is the `.sppkg` +
+   an app page the script creates.
+2. **Message Center visibility** — MC is admin-role-only by default; publishing it to a site is
+   a policy decision. README must say so; `-Install` asks for the audience.
+3. **Version-history bloat** — ~2 MB × up to 96 runs/day; mitigated by hash-skip + version limit.
+4. **SPFx version** — `package.json` pins `1.24.0-beta.2`; move to GA before publishing.
+5. **Licensing** — Copilot component needs a Copilot license and an admin-deployed agent; the
+   web part must stand alone.
+6. **Scrubbing** — no tenant IDs, URLs, client IDs, or real names anywhere in the repo or its history.
+7. **Demo safety** — use `-UseSampleData` on the call.
+
+## Open questions
+- Public repo owner when it goes public: personal account or a TenantRain org?
+- Include the RSS news panel in CE v1, or keep it for v1.1?
+- Default read audience for `/sites/TR-Evergreen-CE`?
