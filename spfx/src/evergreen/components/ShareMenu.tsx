@@ -16,9 +16,10 @@ export interface IShareMenuProps {
   teamsChannelUrl?: string;
   onClose: () => void;
   toast: (text: string) => void;
+  openLink?: (url: string) => void;
 }
 
-export const ShareMenu: React.FC<IShareMenuProps> = ({ target, shareBaseUrl, teamsChannelUrl, onClose, toast }) => {
+export const ShareMenu: React.FC<IShareMenuProps> = ({ target, shareBaseUrl, teamsChannelUrl, onClose, toast, openLink }) => {
   const ref = React.useRef<HTMLDivElement>(null);
   const [pos, setPos] = React.useState<{ top: number; left: number } | undefined>();
   const m = target.message;
@@ -85,10 +86,13 @@ export const ShareMenu: React.FC<IShareMenuProps> = ({ target, shareBaseUrl, tea
       {teamsChannelUrl && item('share-teams', 'Share to Teams', () => {
         // Copy synchronously, then open the channel on the same click so pop-up blockers allow it.
         const ok = copySummary();
-        window.open(teamsChannelUrl, '_blank', 'noopener');
+        if (openLink) openLink(teamsChannelUrl); else window.open(teamsChannelUrl, '_blank', 'noopener');
         toast(ok ? 'Card copied - paste it into the channel' : 'Copy failed - select the message and press Ctrl+C');
       })}
-      {item('share-mail', 'Share via email', () => { window.location.href = emailHref(m, link); })}
+      {item('share-mail', 'Share via email', () => {
+        const href = emailHref(m, link);
+        if (openLink) openLink(href); else window.location.href = href;
+      })}
     </div>
   );
 };

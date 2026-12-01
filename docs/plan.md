@@ -130,7 +130,15 @@ RSS news panel, and deploying the package / creating the page from `-Install`.
   DOM/class names — pixel-faithful with minimal restyling.
 - Sanitize Message Center body HTML (DOMPurify or equivalent).
 
-### Phase 4 — Copilot component
+### Phase 4 — Copilot component ✅
+
+Built — see [`spfx/README.md`](../spfx/README.md#copilot). Not yet deployed to a tenant.
+
+- **Spike answered:** Copilot components get `pageContext`, so the convention path works there too.
+- **Beyond the plan:**
+  - **Ask Copilot about this** sends the message's text as model context, plus a follow-up message.
+  - On-screen messages are shared as model context, so follow-up questions are grounded in the real data.
+
 - **Spike first (≈1 hour):**
   - Log `pageContext` in the Copilot host; confirm the tenant origin resolves and the
     convention path loads.

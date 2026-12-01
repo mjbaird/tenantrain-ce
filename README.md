@@ -3,8 +3,8 @@
 **Evergreen CE** is a free, open-source Microsoft 365 **Message Center** dashboard for
 SharePoint and Microsoft 365 Copilot, by TenantRain.
 
-> **Status:** early development — the script and the web part work, the Copilot component is next. Not yet
-> tested in a live tenant. See the [plan](docs/plan.md).
+> **Status:** early development. The script, web part and Copilot component are built and tested locally, but not
+> yet in a live tenant. See the [plan](docs/plan.md).
 
 ## What's in the box
 
@@ -57,6 +57,15 @@ tools/     data-contract reference rules, sample builder, checker (Node, no depe
 ```bash
 node tools/check-data.mjs path/to/evergreen.json
 ```
+
+## Privacy
+
+Evergreen CE sends nothing outside your tenant: no telemetry, no analytics, no external fonts or CDNs.
+
+- The script reads Message Center through Microsoft Graph and writes one file to your SharePoint site.
+- The web part and Copilot component read that file with the signed-in user's permissions.
+- Preferences (theme, grouping, seen messages) stay in the user's browser.
+- In Copilot, the messages on screen are shared with Copilot as conversation context.
 
 ## License
 

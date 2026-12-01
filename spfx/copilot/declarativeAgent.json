@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.8/schema.json",
+  "version": "v1.8",
+  "name": "Evergreen",
+  "description": "What's changing in Microsoft 365 for your organization: Message Center updates, retirements and admin actions, from your Evergreen dashboard.",
+  "instructions": "$[file('instruction.txt')]",
+  "conversation_starters": [
+    { "title": "What's changing", "text": "What's changing in Microsoft 365 this month?" },
+    { "title": "Act now", "text": "Is there anything urgent I need to act on?" },
+    { "title": "Retirements", "text": "Show me upcoming retirements." },
+    { "title": "Teams", "text": "What's new for Microsoft Teams?" },
+    { "title": "Copilot", "text": "What Message Center updates mention Copilot?" }
+  ],
+  "actions": [
+    { "id": "evergreenAction", "file": "ai-plugin.json" }
+  ]
+}

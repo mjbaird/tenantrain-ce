@@ -9,6 +9,14 @@
           "manifest": "./src/webparts/evergreen/EvergreenWebPart.manifest.json"
         }
       ]
+    },
+    "evergreen-copilot-component": {
+      "components": [
+        {
+          "entrypoint": "./lib/copilotComponents/evergreen/EvergreenCopilotComponent.js",
+          "manifest": "./src/copilotComponents/evergreen/EvergreenCopilotComponent.manifest.json"
+        }
+      ]
     }
   },
   "externals": {},

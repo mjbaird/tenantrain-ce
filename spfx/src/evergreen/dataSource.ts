@@ -8,6 +8,9 @@ import { type IEvergreenDocument, isEvergreenDocument } from './contract';
 
 export const CONVENTION_PATH: string = '/sites/TR-Evergreen-CE/Evergreen/evergreen.json';
 
+/** The Evergreen page Publish-Evergreen.ps1 -Install creates; shared links from Copilot point here. */
+export const DASHBOARD_PAGE_PATH: string = '/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx';
+
 export type DataSource = 'configured' | 'convention' | 'sample';
 
 export interface ILoadResult {

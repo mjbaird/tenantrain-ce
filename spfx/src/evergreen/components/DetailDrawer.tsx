@@ -9,9 +9,18 @@ export interface IDetailDrawerProps {
   message: IEvergreenMessage;
   onClose: () => void;
   onShare: (m: IEvergreenMessage, anchor: HTMLElement) => void;
+  openLink?: (url: string) => void;
+  onAsk?: (m: IEvergreenMessage) => void;
 }
 
-export const DetailDrawer: React.FC<IDetailDrawerProps> = ({ message: m, onClose, onShare }) => {
+export const DetailDrawer: React.FC<IDetailDrawerProps> = ({ message: m, onClose, onShare, openLink, onAsk }) => {
+  // When the host opens links (Copilot), route every link in the drawer through it.
+  const onLinkClick = (e: React.MouseEvent): void => {
+    if (!openLink) return;
+    const a = (e.target as Element).closest ? (e.target as Element).closest('a[href]') : null;
+    const href = a ? a.getAttribute('href') || '' : '';
+    if (/^(https:|mailto:)/i.test(href)) { e.preventDefault(); openLink(href); }
+  };
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const body = React.useMemo(() => sanitizeBody(m.body), [m.body]);
   React.useEffect(() => {
@@ -39,7 +48,7 @@ export const DetailDrawer: React.FC<IDetailDrawerProps> = ({ message: m, onClose
             <Icon name="close" />
           </button>
         </div>
-        <div className="mc-drawer-body">
+        <div className="mc-drawer-body" onClick={onLinkClick}>
           <div className="mcd-slot">
             <div className="detail open">
               <div className="mc-header">
@@ -57,6 +66,11 @@ export const DetailDrawer: React.FC<IDetailDrawerProps> = ({ message: m, onClose
                 <a className="mcd-open" href={m.url} target="_blank" rel="noopener noreferrer">
                   Open in the Microsoft 365 admin center ↗
                 </a>
+              )}
+              {onAsk && (
+                <button type="button" className="mcd-ask" onClick={() => onAsk(m)}>
+                  ✦ Ask Copilot about this
+                </button>
               )}
               <div className="body" dangerouslySetInnerHTML={{ __html: body || '<em>No description available.</em>' }} />
             </div>
