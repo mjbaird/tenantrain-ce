@@ -1,0 +1,26 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
+  "id": "16e9b84d-23e2-4670-abc9-73ef55a7d534",
+  "alias": "EvergreenWebPart",
+  "componentType": "WebPart",
+
+  // The "*" signifies that the version should be taken from the package.json
+  "version": "*",
+  "manifestVersion": 2,
+
+  "requiresCustomScript": false,
+  "supportedHosts": ["SharePointFullPage", "SharePointWebPart", "TeamsTab", "TeamsPersonalApp"],
+  "supportsThemeVariants": true,
+  "supportsFullBleed": true,
+
+  "preconfiguredEntries": [{
+    "groupId": "5c03119e-3074-46fd-976b-c60198311f70", // Advanced
+    "group": { "default": "Advanced" },
+    "title": { "default": "Evergreen — Message Center" },
+    "description": { "default": "Microsoft 365 Message Center dashboard (Evergreen Community Edition)." },
+    "officeFabricIconFontName": "Megaphone",
+    "properties": {
+      "dataUrl": ""
+    }
+  }]
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "evergreen-ce-client-side-solution",
+    "id": "cc633720-4524-4061-8a17-5894aaec5a94",
+    "version": "0.1.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "TenantRain",
+      "websiteUrl": "https://github.com/mjbaird/tr-evergreen-community",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.24.2"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "Microsoft 365 Message Center dashboard"
+      },
+      "longDescription": {
+        "default": "Evergreen Community Edition: a full-page Microsoft 365 Message Center dashboard that reads evergreen.json published by Publish-Evergreen.ps1."
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "Evergreen CE",
+        "description": "Evergreen Community Edition web part.",
+        "id": "d7476171-c879-4321-99ce-0ab23360364f",
+        "version": "0.1.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/evergreen-ce.sppkg"
+  }
+}

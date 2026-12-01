@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/config.2.0.schema.json",
+  "version": "2.0",
+  "bundles": {
+    "evergreen-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/webparts/evergreen/EvergreenWebPart.js",
+          "manifest": "./src/webparts/evergreen/EvergreenWebPart.manifest.json"
+        }
+      ]
+    }
+  },
+  "externals": {},
+  "localizedResources": {
+    "EvergreenWebPartStrings": "lib/webparts/evergreen/loc/{locale}.js"
+  }
+}

@@ -3,7 +3,8 @@
 **Evergreen CE** is a free, open-source Microsoft 365 **Message Center** dashboard for
 SharePoint and Microsoft 365 Copilot, by TenantRain.
 
-> **Status:** early development — not ready for use yet. See the [plan](docs/plan.md).
+> **Status:** early development — the script and the web part work, the Copilot component is next. Not yet
+> tested in a live tenant. See the [plan](docs/plan.md).
 
 ## What's in the box
 
