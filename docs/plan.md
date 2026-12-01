@@ -74,27 +74,33 @@ handled by an explicit full `dataUrl` override.
 
 Done — see [data-contract.md](data-contract.md), `schema/`, `tools/` and `samples/`.
 
-- `messages`, `services`, `tabDefs`, `meta { schemaVersion, lastSync, daysBack, generator }`.
+- `schemaVersion`, `messages`, `services`, `tabDefs`, `meta { generated, daysBack, counts, generator, sample }`.
 - Drop `planner`, `assignees`, `notify*`, `account`, `tenantId`, `spSiteUrl`.
 - Must stay a **subset** of the suite's schema.
 - Ship a generic sample fixture (not a real tenant export).
 
-### Phase 2 — `Publish-Evergreen.ps1`
+### Phase 2 — `Publish-Evergreen.ps1` ✅
+
+Built — see [publish-evergreen.md](publish-evergreen.md). Tested in CI with mocks; first live
+tenant run still to do. Deviations from the original plan are noted inline.
 
 **`-Install`** (interactive, SharePoint admin; idempotent — reuses anything that exists):
 1. Create `/sites/TR-Evergreen-CE` communication site (`New-PnPSite`); `-SiteUrl` overrides.
 2. Create the `Evergreen` library with a low major-version limit.
-3. Grant read to the chosen audience (default: Everyone except external users; overridable) —
-   see "Message Center visibility" below.
+3. Grant read to the chosen audience via `-Readers` (**default: nobody** — Message Center is
+   admin-only by default, so widening it is a deliberate choice; `-Readers Everyone` for all
+   internal users) — see "Message Center visibility" below.
 4. Grant the sync identity write on _this site only_
    (`Grant-PnPAzureADAppSitePermission`, Sites.Selected).
 5. Write the initial `evergreen.json` (full pull).
 6. Deploy the `.sppkg` (optional switch) and create a full-page app page hosting the web part.
+   _(Deferred to Phase 3 — the web part doesn't exist yet.)_
 
 **Default run (scheduled sync)** — no local disk:
 1. Read `evergreen.json` from the library into memory **with its eTag**.
-2. Query Graph Message Center for items changed since `meta.lastSync` (minus an overlap window).
-3. Upsert by MC id; drop items older than `DaysBack`.
+2. List every Message Center id + `lastModifiedDateTime` (no bodies) and compare with the file —
+   catches new, changed **and withdrawn** messages (better than a timestamp watermark).
+3. Fetch only new/changed messages (one paged full pull above 20); drop items older than `DaysBack`.
 4. Hash the result; **skip the write if unchanged** (keeps version history small).
 5. `PUT` the content back with `If-Match: <eTag>`; on 412, re-read and retry.
 

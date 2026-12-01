@@ -38,7 +38,7 @@ Both rules follow from two requirements:
 
 | Field | Req. | Type | Notes |
 |---|---|---|---|
-| `generated` | ✔ | date-time | When data was last pulled from Graph. Also the sync's **incremental watermark** |
+| `generated` | ✔ | date-time | When the data last changed (runs that change nothing don't rewrite the file) |
 | `daysBack` | ✔ | int | Retention window in days |
 | `totalMessages` | ✔ | int | `= messages.length` |
 | `majorCount` | ✔ | int | Messages with `isMajor` |
@@ -101,16 +101,24 @@ Built in this order, with duplicates removed (first one wins):
 Writers recompute `services`, `tabDefs` and the `meta` counts on **every** write, never
 incrementally. `buildDocument()` in the reference module is the canonical implementation.
 
-## Sync semantics (Phase 2)
+## Sync semantics
 
-- **Identity:** messages are merged by `id`. A newer `lastModified` replaces the stored message
-  entirely.
-- **Retention:** a message is kept while Microsoft still publishes it **and** its `lastModified`
-  is within `daysBack` days of `generated`.
-- **Watermark:** the next sync fetches changes since `meta.generated`, minus an overlap window.
-  When nothing changed, the file isn't rewritten (`generated` stays put, so the overlap simply
-  grows; harmless).
-- **Rebuild:** a missing file, an unknown `schemaVersion` or `-Rebuild` triggers a full pull.
+Implemented by `Publish-Evergreen.ps1` ([docs/publish-evergreen.md](publish-evergreen.md)):
+
+- **Identity:** messages are merged by `id`. A message whose `lastModified` differs from Message
+  Center's (compared as instants) is re-fetched and replaced entirely.
+- **Reconciliation:** each run lists every Message Center id + `lastModifiedDateTime` (no
+  bodies), so new, changed **and withdrawn** messages are all detected. Only new/changed
+  messages are fetched in full; above 20 changes it does one paged full pull instead.
+- **Retention:** a message is kept while Message Center still lists it **and** its
+  `lastModified` is within `daysBack` days of the run.
+- **No-op runs don't write.** If the content (everything except `meta.generated` and
+  `meta.generator`) is unchanged, the file isn't touched, so `meta.generated` means "last time
+  the data changed".
+- **Concurrency:** the file is written with `If-Match: <eTag>` read *before* its content; on HTTP
+  412 the run re-reads and retries (3 attempts).
+- **Rebuild:** a missing file, invalid JSON, an unknown `schemaVersion` or `-Rebuild` triggers a
+  full pull.
 
 ## File format
 

@@ -1,0 +1,169 @@
+# Publish-Evergreen.ps1
+
+Installs Evergreen CE and keeps `evergreen.json` current **by editing it in place** in a
+SharePoint library. Nothing is written to local disk, so the scheduled run works anywhere:
+Azure Automation, Azure Functions, a GitHub Actions runner, or your own machine.
+
+> **Status:** v0.1.0. The offline path and all sync logic are covered by tests in CI (Graph and
+> SharePoint mocked). It has **not yet been run against a live tenant**; expect rough edges in
+> `-Install` until it has.
+
+## Try it with no tenant
+
+```powershell
+./scripts/Publish-Evergreen.ps1 -UseSampleData -OutFile ./evergreen.json
+```
+
+This writes the synthetic sample, with dates shifted to today, to a local file.
+
+## Requirements
+
+- PowerShell 7.2+ (7.4 recommended; PnP.PowerShell 3.x needs 7.4.6+).
+- `Install-Module PnP.PowerShell -Scope CurrentUser`
+- **For `-Install`:** a SharePoint administrator, plus an Entra app registration you sign in
+  through (the shared PnP multi-tenant app was retired in 2024, so every tenant needs its own).
+- **For the scheduled sync:** an identity with **application** permissions
+  `ServiceMessage.Read.All` (Graph) and `Sites.Selected` (Graph). That's either a managed
+  identity or an app registration with a certificate.
+
+## 1. One-time setup
+
+### Register an app for interactive sign-in
+
+```powershell
+Register-PnPEntraIDAppForInteractiveLogin -ApplicationName 'Evergreen CE setup' `
+  -Tenant contoso.onmicrosoft.com `
+  -GraphDelegatePermissions 'ServiceMessage.Read.All', 'Sites.FullControl.All' `
+  -SharePointDelegatePermissions 'AllSites.FullControl'
+```
+
+Keep the client ID it prints. Why these delegated permissions:
+- **`AllSites.FullControl`** creates the site and library.
+- **`Sites.FullControl.All`** grants the sync identity access to that one site.
+- **`ServiceMessage.Read.All`** does the first pull. Your account also needs a role that can
+  read Message Center, e.g. Message Center Reader.
+
+### Run the install
+
+```powershell
+./scripts/Publish-Evergreen.ps1 -Install -Tenant contoso -ClientId <setup-app-id> `
+  -Readers Everyone -SyncAppId <sync-identity-app-id>
+```
+
+| Step | Detail |
+|---|---|
+| Site | Creates `https://contoso.sharepoint.com/sites/TR-Evergreen-CE` (communication site) if missing. `-SiteUrl` overrides |
+| Library | Creates `Evergreen`, with version history capped at `-MaxVersions` (default 10) |
+| Readers | `-Readers` adds to the site's Visitors group: `Everyone` (all internal users) and/or users/groups. **Default: nobody** — see below |
+| Sync identity | `-SyncAppId` is granted **Write on this site only** (Sites.Selected) |
+| Data | Full pull from Message Center, then writes `evergreen.json` |
+
+Every step is safe to re-run; anything that already exists is reused.
+
+> **Who should see Message Center?** By default only admin roles can read it. Publishing it to
+> a site makes it readable by whoever can read that site. `-Readers` is empty unless you choose.
+
+For a demo without real data, add `-UseSampleData` to publish the sample instead.
+
+## 2. Schedule the sync
+
+Message Center changes a few times a day, so **hourly** is plenty. A run with no changes makes
+about 10 light Graph calls and **doesn't write the file** (no version-history growth).
+
+### Option A — Azure Automation with a managed identity (no secrets)
+
+1. Create an Automation account and turn on its **system-assigned managed identity**.
+2. Give the identity Graph application permissions. Managed identities have no consent screen,
+   so assign the roles with Microsoft Graph PowerShell:
+
+   ```powershell
+   Connect-MgGraph -Scopes 'AppRoleAssignment.ReadWrite.All', 'Application.Read.All'
+   $mi    = Get-MgServicePrincipal -Filter "displayName eq '<automation-account-name>'"
+   $graph = Get-MgServicePrincipal -Filter "appId eq '00000003-0000-0000-c000-000000000000'"
+   foreach ($role in 'ServiceMessage.Read.All', 'Sites.Selected') {
+       $id = ($graph.AppRoles | Where-Object Value -eq $role).Id
+       New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $graph.Id -AppRoleId $id
+   }
+   $mi.AppId   # use as -SyncAppId in the install
+   ```
+
+3. Create a **PowerShell 7.4** runtime environment and add **PnP.PowerShell** from the gallery.
+4. Create a runbook from `Publish-Evergreen.ps1` and schedule it hourly with parameters
+   `Tenant = contoso`, `ManagedIdentity = true`.
+
+### Option B — app registration with a certificate (any scheduler)
+
+Register an app with **application** permissions `ServiceMessage.Read.All` and `Sites.Selected`
+(admin consent), upload a certificate, and pass its ID as `-SyncAppId` in the install. Then:
+
+```powershell
+./scripts/Publish-Evergreen.ps1 -Tenant contoso -ClientId <app-id> `
+  -CertificatePath ./evergreen.pfx -CertificatePassword (Read-Host -AsSecureString)
+```
+
+On Windows, `-Thumbprint` uses the certificate store instead of a file.
+
+## How a sync works
+
+1. Find the library's Graph drive. Read the file's **eTag**, then its content, into memory.
+2. List every Message Center id + `lastModifiedDateTime` (no bodies). Compare with the file:
+   new, changed and **withdrawn** messages are all detected.
+3. Fetch only the new/changed messages (one paged full pull above 20 changes).
+4. Rebuild the derived fields (`services`, `tabDefs`, counts) and compare content hashes. **If
+   nothing changed, stop** without writing.
+5. `PUT` the file with `If-Match: <eTag>`. If someone else wrote it meanwhile (HTTP 412),
+   re-read and retry, up to 3 times.
+
+A missing or invalid file, an unknown `schemaVersion`, or `-Rebuild` triggers a full pull. The
+rules are in [data-contract.md](data-contract.md).
+
+## Output
+
+Every run returns a summary object, so runbook logs show what happened:
+
+```
+Status   : Updated            # Created | Updated | Unchanged | WrittenToFile | WhatIf
+Added    : 2
+Updated  : 1
+Removed  : 0
+Total    : 512
+Location : https://contoso.sharepoint.com/sites/TR-Evergreen-CE/Evergreen/evergreen.json
+```
+
+Failures throw, so the runbook or job is marked failed. `-WhatIf` shows what would be written
+without writing.
+
+## Parameters
+
+| Parameter | Default | |
+|---|---|---|
+| `-Tenant` | | `contoso` → `contoso.sharepoint.com`, `contoso.onmicrosoft.com` |
+| `-SiteUrl` | `https://<tenant>.sharepoint.com/sites/TR-Evergreen-CE` | |
+| `-LibraryName` | `Evergreen` | |
+| `-FileName` | `evergreen.json` | |
+| `-DaysBack` | `90` | Retention by last update |
+| `-Services` | all | Keep only these services, e.g. `'Microsoft Teams','SharePoint Online'` |
+| `-Install` | | One-time setup (see above) |
+| `-Rebuild` | | Ignore the stored file; full pull |
+| `-UseSampleData` | | Publish the synthetic sample with dates shifted to now |
+| `-OutFile` | | Write locally instead of to SharePoint |
+| `-Readers`, `-SyncAppId`, `-SyncAppDisplayName`, `-MaxVersions`, `-SiteTitle` | | `-Install` only |
+| `-ClientId` | | Interactive / device code / certificate sign-in |
+| `-CertificatePath` + `-CertificatePassword`, or `-Thumbprint` | | App-only certificate auth |
+| `-ManagedIdentity` [+ `-UserAssignedManagedIdentityClientId`] | | Managed identity |
+| `-DeviceLogin` | | Device-code sign-in (headless) |
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| `Graph GET .../serviceAnnouncement/messages failed: HTTP 403` | The identity lacks `ServiceMessage.Read.All`, or (delegated) your account can't read Message Center |
+| `HTTP 403` on `sites/...` or `drives/...` | The sync identity wasn't granted this site; run `-Install -SyncAppId <id>` again |
+| `Library 'Evergreen' not found` | Run `-Install` first, or pass `-LibraryName` |
+| `Interactive sign-in needs -ClientId` | Register an app (step 1) and pass its client ID |
+| Warning `changed while syncing` | Another run wrote the file at the same time; it retries automatically |
+
+## Not yet included
+
+Deploying the SPFx package and creating the full-page app page arrive with the web part
+(Phase 3).
