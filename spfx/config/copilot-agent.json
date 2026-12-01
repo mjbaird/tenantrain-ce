@@ -1,0 +1,10 @@
+{
+  "$schema": "../node_modules/@microsoft/spfx-heft-plugins/lib-commonjs/plugins/copilotAgentPlugin/copilot-agent.schema.json",
+  "agents": [
+    {
+      "name": { "default": "Evergreen" },
+      "description": { "default": "Microsoft 365 Message Center updates from your Evergreen dashboard." },
+      "components": ["bc1ac88b-e774-460b-9085-bdfd32f114ee"]
+    }
+  ]
+}

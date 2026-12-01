@@ -1,0 +1,25 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-component-manifest.schema.json",
+  "id": "bc1ac88b-e774-460b-9085-bdfd32f114ee",
+  "alias": "EvergreenCopilotComponent",
+  "componentType": "CopilotComponent",
+  "copilotType": "Ux",
+  "version": "*",
+  "manifestVersion": 2,
+
+  "capabilities": {
+    "availableDisplayModes": ["inline", "fullscreen"]
+  },
+
+  "tools": [
+    {
+      "name": "ShowEvergreenMessages",
+      "description": {
+        "default": "Show Microsoft 365 Message Center messages (planned changes, new features, retirements, actions admins must take) from the organization's Evergreen dashboard. Use for any question about what is changing in Microsoft 365. Narrow with search words, services, categories, a recent-days window, or one message id. Renders a summary card that can expand to the full filterable dashboard."
+      },
+      "propertiesSchema": {
+        "id": "$../../../lib/copilotComponents/evergreen/EvergreenCopilotComponentProperties.js:default;"
+      }
+    }
+  ]
+}

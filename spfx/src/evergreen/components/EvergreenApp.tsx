@@ -32,9 +32,16 @@ export interface IEvergreenAppProps {
   teamsChannelUrl?: string;
   /** Honour #mc=MC123456 in the page URL (default true). */
   readDeepLink?: boolean;
+  /** Host link opener (Copilot: the bridge); default is a normal link / window.open. */
+  openLink?: (url: string) => void;
+  /** Called (debounced) with the messages currently shown. */
+  onVisibleChange?: (visible: IEvergreenMessage[]) => void;
+  /** Adds "Ask Copilot about this" to the detail drawer. */
+  onAsk?: (m: IEvergreenMessage) => void;
 }
 
-export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme, initialFilters, initialMessageId, extraControl, shareBaseUrl, teamsChannelUrl, readDeepLink = true }) => {
+export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme, initialFilters, initialMessageId, extraControl, shareBaseUrl, teamsChannelUrl, readDeepLink = true,
+   openLink, onVisibleChange, onAsk }) => {
   ensureStyles();
   const doc = load.doc;
   const messages = doc.messages;
@@ -99,6 +106,12 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
   const visible = React.useMemo(
     () => sortMessages(messages.filter((m) => matchesFilters(m, filters, haystacks.get(m.id))), sort),
     [messages, filters, haystacks, sort]);
+  React.useEffect(() => {
+    if (!onVisibleChange) return undefined;
+    const t = window.setTimeout(() => onVisibleChange(visible), 600);
+    return () => window.clearTimeout(t);
+  }, [visible, onVisibleChange]);
+
   const groups = React.useMemo(() => groupMessages(visible, group, doc.services, doc.tabDefs), [visible, group, doc.services, doc.tabDefs]);
 
   const selected = selectedId ? messages.filter((m) => m.id === selectedId)[0] : undefined;
@@ -127,7 +140,7 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
       <Masthead query={filters.query} onQuery={(q) => setFilters({ ...filters, query: q })}
         searchMeta={filters.query ? `${visible.length} of ${messages.length}` : ''}
         updatedLabel={doc.meta.generated ? `Updated ${fmtLong(doc.meta.generated)}` : ''}
-        theme={theme} onTheme={setTheme} dataUrl={load.url} extraControl={extraControl} />
+        theme={theme} onTheme={setTheme} dataUrl={load.url} extraControl={extraControl} openLink={openLink} />
 
       <div className="layout">
         <FilterRail mobileOpen={mobileRail} onMobileOpen={setMobileRail} collapsed={collapsed} onCollapse={setCollapsed} group={group} onGroup={setGroup} sort={sort} onSort={setSort}
@@ -167,8 +180,8 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
         </div>
       </div>
 
-      {selected && <DetailDrawer message={selected} onClose={close} onShare={openShare} />}
-      {share && <ShareMenu target={share} shareBaseUrl={baseUrl} teamsChannelUrl={teamsChannelUrl} onClose={closeShare} toast={toast} />}
+      {selected && <DetailDrawer message={selected} onClose={close} onShare={openShare} openLink={openLink} onAsk={onAsk} />}
+      {share && <ShareMenu target={share} shareBaseUrl={baseUrl} teamsChannelUrl={teamsChannelUrl} onClose={closeShare} toast={toast} openLink={openLink} />}
       <Toast text={toastState.text} show={toastState.show} />
     </div>
   );

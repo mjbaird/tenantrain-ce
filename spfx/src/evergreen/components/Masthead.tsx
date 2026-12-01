@@ -12,6 +12,7 @@ export interface IMastheadProps {
   dataUrl?: string;
   /** Extra control rendered before the gear (e.g. "Open full dashboard" in Copilot). */
   extraControl?: React.ReactNode;
+  openLink?: (url: string) => void;
 }
 
 export const Masthead: React.FC<IMastheadProps> = (p) => {
@@ -29,6 +30,11 @@ export const Masthead: React.FC<IMastheadProps> = (p) => {
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey); };
   }, [gearOpen, lookOpen]);
+
+  const viaHost = (e: React.MouseEvent<HTMLAnchorElement>): void => {
+    if (p.openLink) { e.preventDefault(); p.openLink(e.currentTarget.href); }
+    setGearOpen(false);
+  };
 
   return (
     <header className="masthead">
@@ -76,12 +82,12 @@ export const Masthead: React.FC<IMastheadProps> = (p) => {
               <button type="button" className="gear-menu-item" role="menuitem"
                 onClick={() => { setGearOpen(false); setLookOpen(true); }}>Change the look</button>
               {p.dataUrl && (
-                <a className="gear-menu-item" role="menuitem" href={p.dataUrl} target="_blank" rel="noopener noreferrer">
+                <a className="gear-menu-item" role="menuitem" href={p.dataUrl} target="_blank" rel="noopener noreferrer" onClick={viaHost}>
                   Open data file
                 </a>
               )}
               <a className="gear-menu-item" role="menuitem" href="https://github.com/mjbaird/tr-evergreen-community"
-                target="_blank" rel="noopener noreferrer">About Evergreen CE</a>
+                target="_blank" rel="noopener noreferrer" onClick={viaHost}>About Evergreen CE</a>
             </div>
             {lookOpen && (
               <div className="lookmenu" role="menu" aria-label="Change the look">
