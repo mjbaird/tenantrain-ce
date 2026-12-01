@@ -41,10 +41,20 @@ makes it visible to whoever can read that site — decide that audience delibera
 ## Repo layout
 
 ```
-docs/      plan and documentation
+docs/      plan, data contract and documentation
+schema/    JSON Schema for evergreen.json
 scripts/   Publish-Evergreen.ps1
 spfx/      SPFx solution (web part + Copilot component)
-samples/   generic sample data (never real tenant exports)
+samples/   synthetic sample data (never real tenant exports)
+tools/     data-contract reference rules, sample builder, checker (Node, no dependencies)
+```
+
+## Data contract
+
+`evergreen.json` is described in [docs/data-contract.md](docs/data-contract.md). Check any file with:
+
+```bash
+node tools/check-data.mjs path/to/evergreen.json
 ```
 
 ## License
