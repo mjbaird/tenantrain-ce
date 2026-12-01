@@ -20,6 +20,7 @@ loadEvergreen(fetchJson, params.get('data') || undefined, origin, origin, sample
   .then((load) => {
     const filters = params.get('q') ? { query: params.get('q') as string } : undefined;
     createRoot(document.getElementById('app') as HTMLElement).render(
-      <EvergreenApp load={load} initialFilters={filters} initialMessageId={params.get('open') || undefined} />);
+      <EvergreenApp load={load} initialFilters={filters} initialMessageId={params.get('open') || undefined}
+        teamsChannelUrl={params.get('teams') || undefined} />);
   })
   .catch((e) => { document.body.textContent = String(e); });

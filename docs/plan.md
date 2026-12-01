@@ -118,8 +118,9 @@ retired) — provide a one-liner and least-privilege docs.
 ### Phase 3 — Full-screen SPFx web part ✅
 
 Built on SPFx 1.24.2 (React 18) — see [`spfx/README.md`](../spfx/README.md). Checked against the dashboard in
-screenshots via a local harness; not yet deployed to a tenant. Deferred: the Reports drawer (charts), the RSS news
-panel, and deploying the package / creating the page from `-Install`.
+screenshots via a local harness; not yet deployed to a tenant. Includes the dashboard's share menu (copy link /
+summary / Admin Center link, share to Teams, email) and `#mc=` deep links. Deferred: the Reports drawer (charts), the
+RSS news panel, and deploying the package / creating the page from `-Install`.
 
 - `supportedHosts`: `SharePointFullPage` (single-part app page) + `SharePointWebPart`.
 - Port the **current** Evergreen UI: masthead, left filter rail, grouped list, detail drawer
@@ -137,6 +138,8 @@ panel, and deploying the package / creating the page from `-Install`.
     can work from a site collection app catalog. The web part alone can use a site collection
     app catalog on `/sites/TR-Evergreen-CE`.
 - Inline: KPIs + top items; fullscreen: same app as the web part.
+- **Sharing in Copilot:** there is no page URL to deep-link to, so copied links must point at the Evergreen page —
+  default `/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx`, overridable (`shareBaseUrl`).
 - **Tool arguments for filters** (service, tag, severity, text, date window) so prompts like
   "show me Teams retirements next quarter" open pre-filtered.
 - Declarative agent with conversation starters.

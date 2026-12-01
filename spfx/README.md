@@ -6,6 +6,18 @@ SharePoint Framework **1.24.2** solution, React 18.
 |---|---|
 | **Evergreen — Message Center** web part | The full Evergreen dashboard: masthead search, filter rail (group, sort, dates, categories, services), service-grouped message list, detail drawer, eight themes, "new since your last visit". Runs as a **full-page app** (`SharePointFullPage`), a normal web part, or a Teams tab. |
 
+Every message has a **share menu** (⋮ on the row and in the detail drawer), the same one as the TenantRain dashboard:
+
+| Action | What it does |
+|---|---|
+| Copy link | Copies `<this page>#mc=MC123456`. Opening it filters the page to that message and opens it. |
+| Copy summary | Copies rich text (bold `MC id \| title \| (services)` line, the message, a *View on dashboard* link) that pastes cleanly into Teams and Outlook. Images inside lists are moved so Teams doesn't drop them. |
+| Copy link to Admin Center | Copies the message's Microsoft 365 admin center link. |
+| Share to Teams | Copies the summary and opens your Teams channel to paste it. Shown only when **Teams channel link** is set in the web part settings. |
+| Share via email | Opens a new email with the message details and both links. |
+
+The dashboard's *Chat with assignees* and *Discuss at admin call* need assignments and the review list, so they are suite-only.
+
 No SharePoint lists. Preferences (theme, grouping, sort, rail state, seen messages) stay in the browser's local storage.
 
 ## Where the data comes from
@@ -44,6 +56,8 @@ The harness renders the real components with the bundled sample. Query parameter
 - `?data=<url>` loads another `evergreen.json`.
 - `?q=<words>` starts with a search.
 - `?open=MC123456` opens a message.
+- `#mc=MC123456` tests a shared link.
+- `?teams=<channel link>` enables *Share to Teams*.
 
 The harness is how the UI is checked against the TenantRain dashboard in screenshots. It is not shipped.
 
@@ -57,6 +71,7 @@ src/
     model.ts               filtering, grouping, sorting — pure, unit tested
     dataSource.ts          lookup order above — unit tested
     sanitize.ts            DOMPurify for message bodies (untrusted HTML)
+    share.ts               deep links, summary/email builders, clipboard — unit tested
     prefs.ts               themes + local-storage preferences
     portedCss.ts           dashboard stylesheet, scoped under .evg-ce (generated once, see below)
     styles.ts              injects the CSS once; CE-only additions

@@ -5,7 +5,13 @@ import { Badges, ServiceTags } from './Badges';
 import { Icon } from './Icon';
 import { fmtDate } from './format';
 
-export const DetailDrawer: React.FC<{ message: IEvergreenMessage; onClose: () => void }> = ({ message: m, onClose }) => {
+export interface IDetailDrawerProps {
+  message: IEvergreenMessage;
+  onClose: () => void;
+  onShare: (m: IEvergreenMessage, anchor: HTMLElement) => void;
+}
+
+export const DetailDrawer: React.FC<IDetailDrawerProps> = ({ message: m, onClose, onShare }) => {
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const body = React.useMemo(() => sanitizeBody(m.body), [m.body]);
   React.useEffect(() => {
@@ -25,6 +31,10 @@ export const DetailDrawer: React.FC<{ message: IEvergreenMessage; onClose: () =>
             <div className="mcd-id">{m.id}</div>
             <h2 className="mcd-title" id="mcdTitle">{m.title}</h2>
           </div>
+          <button type="button" className="mcd-kebab" title="Share this update" aria-label="Share this update"
+            aria-haspopup="true" aria-expanded="false" onClick={(e) => onShare(m, e.currentTarget)}>
+            <Icon name="kebab" />
+          </button>
           <button ref={closeRef} type="button" className="mcd-close" title="Close" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </button>

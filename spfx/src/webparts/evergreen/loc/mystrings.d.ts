@@ -3,6 +3,9 @@ declare interface IEvergreenWebPartStrings {
   DataGroupName: string;
   DataUrlFieldLabel: string;
   DataUrlFieldDescription: string;
+  SharingGroupName: string;
+  TeamsChannelFieldLabel: string;
+  TeamsChannelFieldDescription: string;
 }
 
 declare module 'EvergreenWebPartStrings' {

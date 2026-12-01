@@ -20,7 +20,8 @@
     "description": { "default": "Microsoft 365 Message Center dashboard (Evergreen Community Edition)." },
     "officeFabricIconFontName": "Megaphone",
     "properties": {
-      "dataUrl": ""
+      "dataUrl": "",
+      "teamsChannelUrl": ""
     }
   }]
 }
