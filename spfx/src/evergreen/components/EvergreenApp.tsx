@@ -12,6 +12,9 @@ import { FilterRail } from './FilterRail';
 import { Masthead } from './Masthead';
 import { MessageGroup } from './MessageGroup';
 import { fmtLong } from './format';
+import { type IShareTarget, ShareMenu, Toast } from './ShareMenu';
+import type { IEvergreenMessage } from '../contract';
+import { parseDeepLink } from '../share';
 
 export interface IEvergreenAppProps {
   load: ILoadResult;
@@ -23,21 +26,60 @@ export interface IEvergreenAppProps {
   initialMessageId?: string;
   /** Extra masthead control (Copilot: "Open full dashboard"). */
   extraControl?: React.ReactNode;
+  /** Page that shared links open (default: the current page). */
+  shareBaseUrl?: string;
+  /** Teams channel link; when set, the share menu offers "Share to Teams". */
+  teamsChannelUrl?: string;
+  /** Honour #mc=MC123456 in the page URL (default true). */
+  readDeepLink?: boolean;
 }
 
-export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme, initialFilters, initialMessageId, extraControl }) => {
+export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme, initialFilters, initialMessageId, extraControl, shareBaseUrl, teamsChannelUrl, readDeepLink = true }) => {
   ensureStyles();
   const doc = load.doc;
   const messages = doc.messages;
 
   const [theme, setThemeState] = React.useState(() => prefs.theme(defaultTheme || 'light'));
-  const [filters, setFilters] = React.useState<IFilters>(() => ({ ...EMPTY_FILTERS, ...initialFilters }));
+  // A deep link (#mc=MC123456) narrows the view to that message and opens it, as on the dashboard.
+  const linkedId = React.useMemo(() => {
+    const id = readDeepLink && typeof window !== 'undefined' ? parseDeepLink(window.location.href) : undefined;
+    return id && load.doc.messages.some((m) => m.id === id) ? id : undefined;
+  }, [readDeepLink, load.doc]);
+  const [filters, setFilters] = React.useState<IFilters>(() =>
+    linkedId ? { ...EMPTY_FILTERS, query: linkedId } : { ...EMPTY_FILTERS, ...initialFilters });
   const [group, setGroupState] = React.useState<GroupMode>(() => prefs.group());
   const [sort, setSortState] = React.useState<SortMode>(() => prefs.sort());
   const [collapsed, setCollapsedState] = React.useState(() => prefs.railCollapsed());
   const [mobileRail, setMobileRail] = React.useState(false);
   const [openGroups, setOpenGroups] = React.useState<Set<string>>(() => new Set());
-  const [selectedId, setSelectedId] = React.useState<string | undefined>(initialMessageId);
+  const [selectedId, setSelectedId] = React.useState<string | undefined>(linkedId || initialMessageId);
+  const [highlightId, setHighlightId] = React.useState<string | undefined>(linkedId);
+  const [share, setShare] = React.useState<IShareTarget | undefined>();
+  const [toastState, setToastState] = React.useState<{ text: string; show: boolean }>({ text: '', show: false });
+  const toastTimer = React.useRef<number | undefined>();
+  const toast = React.useCallback((text: string) => {
+    setToastState({ text, show: true });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastState((t) => ({ ...t, show: false })), 1800);
+  }, []);
+  React.useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  const openShare = React.useCallback((message: IEvergreenMessage, anchor: HTMLElement) =>
+    setShare((cur) => (cur && cur.anchor === anchor ? undefined : { message, anchor })), []);
+  const closeShare = React.useCallback(() => setShare(undefined), []);
+  const baseUrl = shareBaseUrl || (typeof window !== 'undefined' ? window.location.href : '');
+
+  // Follow deep links clicked while the page is already open.
+  React.useEffect(() => {
+    if (!readDeepLink) return undefined;
+    const onHash = (): void => {
+      const id = parseDeepLink(window.location.href);
+      if (id && load.doc.messages.some((m) => m.id === id)) {
+        setFilters({ ...EMPTY_FILTERS, query: id }); setSelectedId(id); setHighlightId(id);
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [readDeepLink, load.doc]);
 
   // "New since your last visit", computed once per data file.
   const newIdsRef = React.useRef<{ key: string; ids: Set<string> } | null>(null);
@@ -114,7 +156,7 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
           <div id="servicesRoot">
             {groups.map((g) => (
               <MessageGroup key={`${group}:${g.key}`} group={g} headerless={group === 'none'} open={isOpen(g.key)}
-                onToggle={toggleGroup} newIds={newIds} onOpen={openMsg} />
+                onToggle={toggleGroup} newIds={newIds} onOpen={openMsg} onShare={openShare} highlightId={highlightId} />
             ))}
             {groups.length === 0 && <div className="evg-empty">No messages match these filters.</div>}
           </div>
@@ -125,7 +167,9 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
         </div>
       </div>
 
-      {selected && <DetailDrawer message={selected} onClose={close} />}
+      {selected && <DetailDrawer message={selected} onClose={close} onShare={openShare} />}
+      {share && <ShareMenu target={share} shareBaseUrl={baseUrl} teamsChannelUrl={teamsChannelUrl} onClose={closeShare} toast={toast} />}
+      <Toast text={toastState.text} show={toastState.show} />
     </div>
   );
 };

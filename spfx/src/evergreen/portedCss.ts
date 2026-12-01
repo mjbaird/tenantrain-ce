@@ -64,6 +64,15 @@ export const PORTED_CSS: string = `
 .evg-ce .mast-trigger .mast-sub {margin-left:0}
 .evg-ce .mast-trigger:hover .mast-sub {color:color-mix(in srgb, var(--nav-ink) 80%, transparent)}
 .evg-ce .mast-product {position:relative;display:flex;align-items:center;gap:11px}
+.evg-ce .share-btn {border:1px solid var(--line);background:var(--card);border-radius:7px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink-faint);cursor:pointer;transition:all .15s;padding:0}
+.evg-ce .share-btn:hover {border-color:var(--accent);color:var(--accent)}
+.evg-ce .share-btn[aria-expanded="true"] {border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.evg-ce .share-menu {position:absolute;min-width:190px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 34px rgba(8,15,30,.34);padding:6px;z-index:300;display:none}
+.evg-ce .share-menu.open {display:block}
+.evg-ce .share-item {display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;text-align:left;padding:9px 11px;border-radius:7px;border:none;background:none;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer}
+.evg-ce .share-item:hover {background:var(--accent-bg)}
+.evg-ce .share-item svg {flex:none;color:var(--ink-faint)}
+.evg-ce .share-item:hover svg {color:var(--accent)}
 .evg-ce .mast-controls {display:flex;align-items:center;gap:8px;flex-shrink:0}
 .evg-ce .gear-wrap {position:relative;display:flex;align-items:center}
 .evg-ce .gear-toggle {display:flex;align-items:center;justify-content:center;padding:5px;background:transparent;border:none;border-radius:8px;color:color-mix(in srgb, var(--nav-ink) 62%, transparent);cursor:pointer;transition:background .15s,color .15s}
@@ -160,6 +169,8 @@ export const PORTED_CSS: string = `
 .evg-ce .lookitem .sw i {width:12px;height:18px;display:block}
 .evg-ce .lookitem .lm-check {margin-left:auto;line-height:0;color:var(--accent);opacity:0}
 .evg-ce .lookitem.on .lm-check {opacity:1}
+.evg-ce .toast {position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--navy); color: var(--white); padding: 10px 18px; border-radius: 22px; font-size: 12.5px; font-weight: 600; letter-spacing: .03em; box-shadow: 0 6px 24px rgba(13,27,61,.25); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 200;}
+.evg-ce .toast.show {opacity: 1; transform: translateX(-50%) translateY(0);}
 .evg-ce .badge {display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 9px; font-weight: 700; margin: 0 3px 3px 0; letter-spacing: .03em; text-transform: uppercase; line-height: 1.55; white-space: nowrap; background: var(--gray-light); color: var(--ink-soft); border: 1px solid var(--gray-mid);}
 .evg-ce .b-major {background: var(--ink); color: var(--white); border-color: var(--ink);}
 .evg-ce .b-retire {background: var(--cb-orange-bg); color: var(--cb-orange); border-color: var(--cb-orange);}
@@ -248,8 +259,12 @@ export const PORTED_CSS: string = `
 .evg-ce .app-chip:hover {background: var(--gray-light);}
 .evg-ce .app-chip input {margin: 0; cursor: pointer;}
 .evg-ce .app-chip .chip-count {margin-left: auto; background: var(--gray-mid); color: var(--ink-soft); font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 8px;}
+.evg-ce .row-actions {display: inline-flex; gap: 3px; align-items: center;}
+.evg-ce .row-actions button {width: 26px; height: 26px; padding: 0; border-radius: 4px; border: 1px solid var(--gray); background: transparent; color: var(--ink-soft); font-size: 13px; line-height: 1; cursor: pointer; opacity: 0.45; display: inline-flex; align-items: center; justify-content: center; transition: opacity 0.1s, background 0.1s, color 0.1s, border-color 0.1s;}
+.evg-ce .row-actions button:hover {opacity: 0.75; background: var(--gray-light);}
 .evg-ce #discussionBtn.drawer-open {background: #6D28D9; border-color: #6D28D9; color: var(--nav-ink);}
 .evg-ce.is-dark #discussionBtn.drawer-open {background: #7C3AED; border-color: #7C3AED; color: var(--nav-ink);}
+.evg-ce #exportAgendaBtn.copied {background: var(--st-reviewed); border-color: var(--st-reviewed); color: var(--nav-ink);}
 .evg-ce.is-dark .assignee-chip.sp-assign.primary {border-color: #f5cb3d; box-shadow: 0 0 0 1px #f5cb3d, 0 0 0 2px rgba(245,203,61,0.4);}
 .evg-ce.is-dark .sp-profile-card {background: #16232e; color: #e6eef5; border-color: #2a3b48;}
 .evg-ce.is-dark .sp-pc-sub {color: #90a8bd;}
@@ -437,6 +452,7 @@ export const PORTED_CSS: string = `
 .evg-ce .row-sub .svc-tags {display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden;}
 .evg-ce .row-sub .row-badges {display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;}
 .evg-ce .row-side {display: flex; align-items: center; gap: 8px; flex: 0 0 auto;}
+.evg-ce .row-side .row-actions {display: inline-flex; gap: 3px; margin: 0;}
 @media (max-width: 560px) {
   .evg-ce .list .row {grid-template-columns: 3px 1fr auto; grid-template-areas: "stripe headline headline" "stripe sub side"; row-gap: 7px; align-items: center;}
   .evg-ce .list .row > .row-stripe {grid-area: stripe;}
@@ -448,6 +464,8 @@ export const PORTED_CSS: string = `
 .evg-ce .new-dot {display: none;}
 .evg-ce .row.is-new .new-dot,
 .evg-ce .is-new .new-dot {display: inline-block;}
+.evg-ce .kebab-btn {width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--ink-3); cursor: pointer; line-height: 0;}
+.evg-ce .kebab-btn:hover {background: var(--bg, var(--gray-light)); color: var(--ink); border-color: var(--line-2);}
 .evg-ce .detail {display: none;}
 .evg-ce #mcDrawer .detail {display: block;}
 .evg-ce #mcDrawer .detail .body {line-height: 1.55; color: var(--ink); font-size: 13.5px; overflow-wrap: anywhere; word-break: break-word;}
@@ -462,7 +480,9 @@ export const PORTED_CSS: string = `
 .evg-ce .mcd-h {flex: 1 1 auto; min-width: 0;}
 .evg-ce .mcd-id {font-family: var(--mono); font-size: 11px; color: var(--ink-3);}
 .evg-ce .mcd-title {margin: 3px 0 0; font-size: 15.5px; font-weight: 700; line-height: 1.3; color: var(--ink);}
+.evg-ce .mcd-kebab,
 .evg-ce .mcd-close {width: 32px; height: 32px; flex: 0 0 auto; border-radius: 7px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink-2); display: grid; place-items: center; line-height: 0; cursor: pointer;}
+.evg-ce .mcd-kebab:hover,
 .evg-ce .mcd-close:hover {background: var(--gray-light); color: var(--ink);}
 .evg-ce .mc-drawer-body {overflow-y: auto; padding: 16px 18px 28px;}
 .evg-ce .mc-drawer-body .mc-header {display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px;}

@@ -13,6 +13,7 @@ import sample from '../../evergreen/evergreen.sample.json';
 
 export interface IEvergreenWebPartProps {
   dataUrl: string;
+  teamsChannelUrl: string;
 }
 
 export default class EvergreenWebPart extends BaseClientSideWebPart<IEvergreenWebPartProps> {
@@ -29,6 +30,7 @@ export default class EvergreenWebPart extends BaseClientSideWebPart<IEvergreenWe
     if (!this._load) return;
     this._root.render(React.createElement(EvergreenApp, {
       load: this._load,
+      teamsChannelUrl: /^https:\/\//i.test(this.properties.teamsChannelUrl || '') ? this.properties.teamsChannelUrl : undefined,
       defaultTheme: 'light'
     }));
   }
@@ -75,6 +77,15 @@ export default class EvergreenWebPart extends BaseClientSideWebPart<IEvergreenWe
               label: strings.DataUrlFieldLabel,
               description: strings.DataUrlFieldDescription,
               placeholder: '/sites/TR-Evergreen-CE/Evergreen/evergreen.json'
+            })
+          ]
+        }, {
+          groupName: strings.SharingGroupName,
+          groupFields: [
+            PropertyPaneTextField('teamsChannelUrl', {
+              label: strings.TeamsChannelFieldLabel,
+              description: strings.TeamsChannelFieldDescription,
+              placeholder: 'https://teams.microsoft.com/l/channel/...'
             })
           ]
         }]
