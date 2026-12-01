@@ -58,6 +58,31 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
   const [sort, setSortState] = React.useState<SortMode>(() => prefs.sort());
   const [collapsed, setCollapsedState] = React.useState(() => prefs.railCollapsed());
   const [mobileRail, setMobileRail] = React.useState(false);
+
+  // Keep fixed overlays (drawer, backdrops, phone rail) just under the masthead, which inside
+  // SharePoint sits below the suite bar and site header and moves as the page scrolls.
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    let frame = 0;
+    const measure = (): void => {
+      frame = 0;
+      const mast = root.querySelector('.masthead');
+      if (!mast) return;
+      const top = Math.max(0, Math.round(mast.getBoundingClientRect().bottom));
+      root.style.setProperty('--evg-fixed-top', `${top}px`);
+    };
+    const schedule = (): void => { if (!frame) frame = window.requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
   const [openGroups, setOpenGroups] = React.useState<Set<string>>(() => new Set());
   const [selectedId, setSelectedId] = React.useState<string | undefined>(linkedId || initialMessageId);
   const [highlightId, setHighlightId] = React.useState<string | undefined>(linkedId);
@@ -136,7 +161,7 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
   const isOpen = (key: string): boolean => openGroups.has(key) !== filtering;
 
   return (
-    <div className={`evg-ce${isDarkTheme(theme) ? ' is-dark' : ''}`} data-theme={theme}>
+    <div ref={rootRef} className={`evg-ce${isDarkTheme(theme) ? ' is-dark' : ''}`} data-theme={theme}>
       <Masthead query={filters.query} onQuery={(q) => setFilters({ ...filters, query: q })}
         searchMeta={filters.query ? `${visible.length} of ${messages.length}` : ''}
         updatedLabel={doc.meta.generated ? `Updated ${fmtLong(doc.meta.generated)}` : ''}

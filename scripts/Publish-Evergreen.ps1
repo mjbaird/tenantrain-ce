@@ -51,6 +51,9 @@
     -Install only. Who can read the site: 'Everyone' (everyone except external users) and/or
     user or group login names / emails. Default: nobody added - Message Center is admin-only by
     default, so granting a wider audience is a deliberate choice.
+.PARAMETER KeepSiteChrome
+    -Install only. Leave the site header, navigation and footer as they are. By default the install
+    makes room for the dashboard: minimal header, no site title, navigation or footer.
 .PARAMETER SyncAppId
     -Install only. Client ID of the app registration or managed identity that runs the scheduled
     sync. It is granted Write on this site only (Sites.Selected).
@@ -103,6 +106,7 @@ param(
     [ValidateRange(1, 50000)][int]$MaxVersions = 10,
     [string]$SiteTitle = 'TenantRain CE',
     [string]$PageName = 'evergreen',
+    [switch]$KeepSiteChrome,
 
     [Parameter(ParameterSetName = 'Interactive')]
     [Parameter(ParameterSetName = 'Device')]
@@ -658,7 +662,8 @@ function Install-Evergreen {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName,
           [Parameter(Mandatory)][hashtable]$Auth, [string]$SiteTitle, [int]$MaxVersions,
-          [string[]]$Readers, [string]$SyncAppId, [string]$SyncAppDisplayName, [string]$PageName = 'evergreen')
+          [string[]]$Readers, [string]$SyncAppId, [string]$SyncAppDisplayName, [string]$PageName = 'evergreen',
+          [switch]$KeepSiteChrome)
 
     $root = ([Uri]$SiteUrl).GetLeftPart([UriPartial]::Authority)
     Write-Host "Connecting to $root ..." -ForegroundColor Cyan
@@ -702,7 +707,33 @@ function Install-Evergreen {
         Write-Host "Granted $SyncAppDisplayName ($SyncAppId) Write on $SiteUrl" -ForegroundColor Green
     }
 
+    if (-not $KeepSiteChrome) { Set-EvergreenSiteChrome -SiteUrl $SiteUrl }
     Install-EvergreenPage -SiteUrl $SiteUrl -PageName $PageName
+}
+
+function Set-EvergreenSiteChrome {
+    <# Gives the dashboard the room: minimal site header, no site title, no site navigation, no
+       footer (Settings > Change the look). Each setting is tried on its own; one that fails is
+       reported with where to change it by hand. The SharePoint suite bar can't be hidden this
+       way - see docs/publish-evergreen.md. Skip with -KeepSiteChrome. #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$SiteUrl)
+    $settings = @(
+        @{ What = 'Minimal site header';  Params = @{ HeaderLayout = 'Minimal' };   Manual = 'Change the look > Header > Layout: Minimal' }
+        @{ What = 'Hide the site title';  Params = @{ HideTitleInHeader = $true };  Manual = 'Change the look > Header > Site title visibility: Off' }
+        @{ What = 'Hide site navigation'; Params = @{ QuickLaunchEnabled = $false }; Manual = 'Change the look > Navigation > Site navigation visibility: Off' }
+        @{ What = 'Hide the site footer'; Params = @{ FooterEnabled = $false };     Manual = 'Change the look > Footer > Enable: Off' }
+    )
+    foreach ($s in $settings) {
+        if (-not $PSCmdlet.ShouldProcess($SiteUrl, $s.What)) { continue }
+        try {
+            $p = $s.Params
+            Set-PnPWeb @p -ErrorAction Stop | Out-Null
+            Write-Host "$($s.What)" -ForegroundColor Green
+        } catch {
+            Write-Warning "Couldn't $($s.What.ToLower()) ($($_.Exception.Message)). In the site: Settings > $($s.Manual)."
+        }
+    }
 }
 
 function Install-EvergreenPage {
@@ -778,7 +809,7 @@ if (-not $SiteUrl) { throw 'Specify -Tenant (e.g. contoso) or -SiteUrl.' }
 
 if ($Install) {
     Install-Evergreen -SiteUrl $SiteUrl -LibraryName $LibraryName -Auth $auth -SiteTitle $SiteTitle -MaxVersions $MaxVersions `
-        -Readers $Readers -SyncAppId $SyncAppId -SyncAppDisplayName $SyncAppDisplayName -PageName $PageName
+        -Readers $Readers -SyncAppId $SyncAppId -SyncAppDisplayName $SyncAppDisplayName -PageName $PageName -KeepSiteChrome:$KeepSiteChrome
 } else {
     Connect-Evergreen -Url $SiteUrl -Auth $auth
 }

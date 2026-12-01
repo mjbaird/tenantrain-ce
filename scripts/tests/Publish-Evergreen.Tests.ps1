@@ -338,3 +338,26 @@ Describe 'Install-EvergreenPage (PnP mocked)' {
         Should -Invoke Set-PnPPage -Times 0 -Exactly
     }
 }
+
+Describe 'Set-EvergreenSiteChrome (PnP mocked)' {
+    BeforeAll {
+        function Set-PnPWeb { param($HeaderLayout, [switch]$HideTitleInHeader, $QuickLaunchEnabled, $FooterEnabled) }
+        $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
+    }
+    It 'sets a minimal header and hides title, navigation and footer' {
+        Mock Set-PnPWeb { }
+        Set-EvergreenSiteChrome -SiteUrl $Site 6>$null
+        Should -Invoke Set-PnPWeb -Times 4 -Exactly
+        Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $HeaderLayout -eq 'Minimal' }
+        Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $HideTitleInHeader }
+        Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $QuickLaunchEnabled -eq $false }
+        Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $FooterEnabled -eq $false }
+    }
+    It 'keeps going when one setting fails and says where to set it by hand' {
+        Mock Set-PnPWeb { if ($QuickLaunchEnabled -eq $false) { throw 'not supported' } }
+        $out = Set-EvergreenSiteChrome -SiteUrl $Site 3>&1 6>$null
+        Should -Invoke Set-PnPWeb -Times 4 -Exactly
+        ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' |
+            Should -Match 'Site navigation visibility: Off'
+    }
+}
