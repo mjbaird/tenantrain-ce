@@ -37,8 +37,12 @@ Per-user state (theme, last visit) lives in `localStorage` — **no SharePoint l
 Goal: **no tenant-wide settings** in the default path, and **no recompiling or patching the
 `.sppkg`** per tenant.
 
+- One site for all TenantRain community editions: **`/sites/TenantRainCE`**. Each product gets its own library and
+  page (Evergreen now; Pulse and a home page later).
 - The data file lives at a fixed **server-relative** path:
-  `/sites/TR-Evergreen-CE/Evergreen/evergreen.json`.
+  `/sites/TenantRainCE/Evergreen/evergreen.json`.
+- The dashboard page is `/sites/TenantRainCE/SitePages/evergreen.aspx`. Shared links from the web part and Copilot
+  open it.
 - The tenant origin is resolved at runtime, so the package never contains `contoso.sharepoint.com`:
   ```ts
   const origin = new URL(this.context.pageContext.web.absoluteUrl).origin;
@@ -49,7 +53,7 @@ Goal: **no tenant-wide settings** in the default path, and **no recompiling or p
 **Lookup order (web part and Copilot component):**
 
 1. Explicit `dataUrl` — web part property pane, or a Copilot tool argument.
-2. Convention path `/sites/TR-Evergreen-CE/Evergreen/evergreen.json`.
+2. Convention path `/sites/TenantRainCE/Evergreen/evergreen.json`.
 3. Bundled sample data + a "Not configured — run `Publish-Evergreen.ps1 -Install`" banner.
 
 **Optional, documented only:** for people who relocate the data _and_ want Copilot to find it,
@@ -85,7 +89,7 @@ Built — see [publish-evergreen.md](publish-evergreen.md). Tested in CI with mo
 tenant run still to do. Deviations from the original plan are noted inline.
 
 **`-Install`** (interactive, SharePoint admin; idempotent — reuses anything that exists):
-1. Create `/sites/TR-Evergreen-CE` communication site (`New-PnPSite`); `-SiteUrl` overrides.
+1. Create `/sites/TenantRainCE` communication site (`New-PnPSite`); `-SiteUrl` overrides.
 2. Create the `Evergreen` library with a low major-version limit.
 3. Grant read to the chosen audience via `-Readers` (**default: nobody** — Message Center is
    admin-only by default, so widening it is a deliberate choice; `-Readers Everyone` for all
@@ -93,8 +97,8 @@ tenant run still to do. Deviations from the original plan are noted inline.
 4. Grant the sync identity write on _this site only_
    (`Grant-PnPAzureADAppSitePermission`, Sites.Selected).
 5. Write the initial `evergreen.json` (full pull).
-6. Deploy the `.sppkg` (optional switch) and create a full-page app page hosting the web part.
-   _(Deferred to Phase 3 — the web part doesn't exist yet.)_
+6. Create `SitePages/evergreen.aspx` (full-page app) with the Evergreen web part. ✅ Needs the `.sppkg` deployed to
+   the tenant app catalog first; deploying it stays a manual admin step.
 
 **Default run (scheduled sync)** — no local disk:
 1. Read `evergreen.json` from the library into memory **with its eTag**.
@@ -144,10 +148,10 @@ Built — see [`spfx/README.md`](../spfx/README.md#copilot). Not yet deployed to
     convention path loads.
   - Confirm whether Copilot components/agents require the **tenant** app catalog (expected) or
     can work from a site collection app catalog. The web part alone can use a site collection
-    app catalog on `/sites/TR-Evergreen-CE`.
+    app catalog on `/sites/TenantRainCE`.
 - Inline: KPIs + top items; fullscreen: same app as the web part.
 - **Sharing in Copilot:** there is no page URL to deep-link to, so copied links must point at the Evergreen page —
-  default `/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx`, overridable (`shareBaseUrl`).
+  default `/sites/TenantRainCE/SitePages/evergreen.aspx`, overridable (`shareBaseUrl`).
 - **Tool arguments for filters** (service, tag, severity, text, date window) so prompts like
   "show me Teams retirements next quarter" open pre-filtered.
 - Declarative agent with conversation starters.
@@ -175,4 +179,4 @@ Built — see [`spfx/README.md`](../spfx/README.md#copilot). Not yet deployed to
 ## Open questions
 - Public repo owner when it goes public: personal account or a TenantRain org?
 - Include the RSS news panel in CE v1, or keep it for v1.1?
-- Default read audience for `/sites/TR-Evergreen-CE`?
+- Default read audience for `/sites/TenantRainCE`?

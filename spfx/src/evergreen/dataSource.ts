@@ -1,15 +1,15 @@
 // Finds and loads evergreen.json. Lookup order (docs/plan.md, "Data location"):
 //   1. an explicit dataUrl (web part property / Copilot tool argument)
-//   2. the convention path /sites/TR-Evergreen-CE/Evergreen/evergreen.json on this tenant
+//   2. the convention path /sites/TenantRainCE/Evergreen/evergreen.json on this tenant
 //   3. the bundled sample, with a "not configured" notice
 // The tenant origin comes from the host at runtime, so the package holds no tenant URL.
 
 import { type IEvergreenDocument, isEvergreenDocument } from './contract';
 
-export const CONVENTION_PATH: string = '/sites/TR-Evergreen-CE/Evergreen/evergreen.json';
+export const CONVENTION_PATH: string = '/sites/TenantRainCE/Evergreen/evergreen.json';
 
 /** The Evergreen page Publish-Evergreen.ps1 -Install creates; shared links from Copilot point here. */
-export const DASHBOARD_PAGE_PATH: string = '/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx';
+export const DASHBOARD_PAGE_PATH: string = '/sites/TenantRainCE/SitePages/evergreen.aspx';
 
 export type DataSource = 'configured' | 'convention' | 'sample';
 

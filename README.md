@@ -20,7 +20,7 @@ SharePoint and Microsoft 365 Copilot, by TenantRain.
 Microsoft Graph (Message Center)
         │   Publish-Evergreen.ps1 (scheduled)
         ▼   read → merge changes in memory → write back
-/sites/TR-Evergreen-CE/Evergreen/evergreen.json
+/sites/TenantRainCE/Evergreen/evergreen.json
         │
         ├──► SPFx web part (SharePoint page)
         └──► Copilot component (Microsoft 365 Copilot)

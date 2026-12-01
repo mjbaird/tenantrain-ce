@@ -45,6 +45,10 @@ Keep the client ID it prints. Why these delegated permissions:
 
 ### Run the install
 
+Deploy `evergreen-ce.sppkg` to the tenant app catalog first (see [`spfx/README.md`](../spfx/README.md#build-and-deploy)),
+so the install can create the Evergreen page in the same run. If you install first, run `-Install` again after
+deploying. It finishes the page and leaves everything else as it is.
+
 ```powershell
 ./scripts/Publish-Evergreen.ps1 -Install -Tenant contoso -ClientId <setup-app-id> `
   -Readers Everyone -SyncAppId <sync-identity-app-id>
@@ -52,10 +56,11 @@ Keep the client ID it prints. Why these delegated permissions:
 
 | Step | Detail |
 |---|---|
-| Site | Creates `https://contoso.sharepoint.com/sites/TR-Evergreen-CE` (communication site) if missing. `-SiteUrl` overrides |
+| Site | Creates `https://contoso.sharepoint.com/sites/TenantRainCE` (communication site, title `-SiteTitle`, default "TenantRain CE") if missing. `-SiteUrl` overrides. Future TenantRain community editions (Pulse, a home page) share this site |
 | Library | Creates `Evergreen`, with version history capped at `-MaxVersions` (default 10) |
 | Readers | `-Readers` adds to the site's Visitors group: `Everyone` (all internal users) and/or users/groups. **Default: nobody** — see below |
 | Sync identity | `-SyncAppId` is granted **Write on this site only** (Sites.Selected) |
+| Page | Creates `SitePages/evergreen.aspx` (full-page app) with the Evergreen web part and publishes it. Shared links open here. `-PageName` overrides |
 | Data | Full pull from Message Center, then writes `evergreen.json` |
 
 Every step is safe to re-run; anything that already exists is reused.
@@ -127,7 +132,7 @@ Added    : 2
 Updated  : 1
 Removed  : 0
 Total    : 512
-Location : https://contoso.sharepoint.com/sites/TR-Evergreen-CE/Evergreen/evergreen.json
+Location : https://contoso.sharepoint.com/sites/TenantRainCE/Evergreen/evergreen.json
 ```
 
 Failures throw, so the runbook or job is marked failed. `-WhatIf` shows what would be written
@@ -138,7 +143,7 @@ without writing.
 | Parameter | Default | |
 |---|---|---|
 | `-Tenant` | | `contoso` → `contoso.sharepoint.com`, `contoso.onmicrosoft.com` |
-| `-SiteUrl` | `https://<tenant>.sharepoint.com/sites/TR-Evergreen-CE` | |
+| `-SiteUrl` | `https://<tenant>.sharepoint.com/sites/TenantRainCE` | |
 | `-LibraryName` | `Evergreen` | |
 | `-FileName` | `evergreen.json` | |
 | `-DaysBack` | `90` | Retention by last update |
@@ -147,7 +152,7 @@ without writing.
 | `-Rebuild` | | Ignore the stored file; full pull |
 | `-UseSampleData` | | Publish the synthetic sample with dates shifted to now |
 | `-OutFile` | | Write locally instead of to SharePoint |
-| `-Readers`, `-SyncAppId`, `-SyncAppDisplayName`, `-MaxVersions`, `-SiteTitle` | | `-Install` only |
+| `-Readers`, `-SyncAppId`, `-SyncAppDisplayName`, `-MaxVersions`, `-SiteTitle`, `-PageName` | | `-Install` only (`-SiteTitle` default "TenantRain CE", `-PageName` default `evergreen`) |
 | `-ClientId` | | Interactive / device code / certificate sign-in |
 | `-CertificatePath` + `-CertificatePassword`, or `-Thumbprint` | | App-only certificate auth |
 | `-ManagedIdentity` [+ `-UserAssignedManagedIdentityClientId`] | | Managed identity |
@@ -165,5 +170,5 @@ without writing.
 
 ## Not yet included
 
-Deploying the SPFx package and creating the full-page app page arrive with the web part
-(Phase 3).
+Deploying the `.sppkg` to the app catalog is a manual step, and so is **Add to Teams** for the Copilot agent. Both are
+admin decisions that the script deliberately leaves to you.

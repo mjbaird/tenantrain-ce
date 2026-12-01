@@ -5,7 +5,7 @@ Copilot component read it.
 
 | | |
 |---|---|
-| Default location | `/sites/TR-Evergreen-CE/Evergreen/evergreen.json` |
+| Default location | `/sites/TenantRainCE/Evergreen/evergreen.json` |
 | JSON Schema | [`schema/evergreen.schema.json`](../schema/evergreen.schema.json) |
 | Reference rules (JS) | [`tools/lib/evergreen-data.mjs`](../tools/lib/evergreen-data.mjs) |
 | Sample | [`samples/evergreen.sample.json`](../samples/evergreen.sample.json) (synthetic) |

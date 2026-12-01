@@ -26,7 +26,7 @@ No SharePoint lists. Preferences (theme, grouping, sort, rail state, seen messag
 The web part looks for `evergreen.json` (written by [`Publish-Evergreen.ps1`](../scripts/)) in this order:
 
 1. **Data file URL** in the web part settings, if set. It can be a full URL, a server-relative URL (`/sites/...`) or a path relative to the current site.
-2. **`/sites/TR-Evergreen-CE/Evergreen/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
+2. **`/sites/TenantRainCE/Evergreen/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
 3. **The bundled sample**, with a notice explaining what to do.
 
 The file is read with the signed-in user's permissions, so a user who can't read the Evergreen site sees the sample plus the notice.
@@ -58,7 +58,7 @@ What the user sees:
 - **Grounding**: up to 40 on-screen messages are shared with Copilot as model context (`updateModelContextAsync`).
   Follow-ups like "which of these need action?" are then answered from the real data. Sample data is labelled as such.
 - **Links** open through the Copilot host (`openLinkAsync`).
-- **Share** links point at `/sites/TR-Evergreen-CE/SitePages/Evergreen.aspx`, because there's no page URL inside
+- **Share** links point at `/sites/TenantRainCE/SitePages/evergreen.aspx`, because there's no page URL inside
   Copilot.
 
 Data comes from the same `evergreen.json` as the web part (the convention path on the current tenant), read with the
