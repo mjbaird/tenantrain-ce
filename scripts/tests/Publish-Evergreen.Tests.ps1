@@ -361,3 +361,45 @@ Describe 'Set-EvergreenSiteChrome (PnP mocked)' {
             Should -Match 'Site navigation visibility: Off'
     }
 }
+
+Describe 'Get-EvergreenGraphPages (Message Center paging)' {
+    BeforeAll {
+        $All = 1..2500 | ForEach-Object { [pscustomobject]@{ id = "MC$(1000000 + $_)" } }
+        function Get-Arg([string]$Uri, [string]$Name) { if ($Uri -match "[?&]\`$$Name=(\d+)") { [int]$Matches[1] } else { $null } }
+        function New-Response($items, $next) {
+            $o = [ordered]@{ value = @($items) }
+            if ($next) { $o['@odata.nextLink'] = $next }
+            [pscustomobject]@{ StatusCode = 200; Text = ($o | ConvertTo-Json -Depth 5) }
+        }
+    }
+
+    It 'gets everything when $top caps the total (what Message Center does)' {
+        Mock Invoke-EvergreenGraph {
+            $top = Get-Arg $Uri 'top'; $skip = [int](Get-Arg $Uri 'skip')
+            New-Response ($All | Select-Object -Skip $skip -First $top) $null
+        }
+        $r = @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages')
+        $r.Count | Should -Be 2500
+        @($r.id | Select-Object -Unique).Count | Should -Be 2500
+        Should -Invoke Invoke-EvergreenGraph -Times 3 -Exactly   # 999 + 999 + 502
+    }
+
+    It 'gets everything when Graph ignores $top and pages with nextLink' {
+        Mock Invoke-EvergreenGraph {
+            $skip = if ($Uri -match 'skiptoken=(\d+)') { [int]$Matches[1] } else { 0 }
+            $next = if ($skip + 100 -lt $All.Count) { "https://graph.microsoft.com/v1.0/admin/serviceAnnouncement/messages?`$skiptoken=$($skip + 100)" } else { $null }
+            New-Response ($All | Select-Object -Skip $skip -First 100) $next
+        }
+        $r = @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages')
+        $r.Count | Should -Be 2500
+        @($r.id | Select-Object -Unique).Count | Should -Be 2500
+    }
+
+    It 'never asks for pages of 100 (the cause of only ~100 messages)' {
+        Mock Invoke-EvergreenGraph { New-Response @([pscustomobject]@{ id = 'MC1' }) $null }
+        $null = Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages?$select=id,lastModifiedDateTime,services'
+        Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter {
+            $Uri -match '\$select=id,lastModifiedDateTime,services&\$top=999&\$skip=0$'
+        }
+    }
+}
