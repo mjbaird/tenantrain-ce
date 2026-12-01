@@ -99,8 +99,3 @@ jobs:
           name: evergreen-copilot-agent
           path: spfx/teams/evergreen.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: evergreen-copilot-agent
-          path: spfx/teams/evergreen.zip
-          if-no-files-found: error
