@@ -1,5 +1,5 @@
 {
-  "name": "tr-evergreen-community",
+  "name": "tenantrain-ce",
   "private": true,
   "description": "Evergreen Community Edition — repo tooling (data contract checks and sample data). The SPFx solution has its own package.json under spfx/.",
   "type": "module",

@@ -16,7 +16,7 @@ community sample repos.
 
 | Artifact | Name |
 |---|---|
-| Repo | `tr-evergreen-community` (new; starts **private**, made public later — MIT, no tenant data ever committed) |
+| Repo | `tenantrain-ce` (renamed from `tr-evergreen-community`; one repo for all TenantRain community editions; starts **private**, made public later — MIT, no tenant data ever committed) |
 | PnP sample folder | `react-copilot-evergreen-message-center` |
 | Script | `Publish-Evergreen.ps1` |
 
@@ -70,7 +70,7 @@ handled by an explicit full `dataUrl` override.
 ## Phases
 
 ### Phase 0 — Setup
-- Create `tr-evergreen-community` as a **private** repo (MIT, README skeleton, `.gitignore` for configs and real JSON exports). Treat every commit as public: making it public exposes full history.
+- Create the repo (now `tenantrain-ce`) as a **private** repo (MIT, README skeleton, `.gitignore` for configs and real JSON exports). Treat every commit as public: making it public exposes full history.
 - Before going public: scan history for secrets/tenant IDs (e.g. gitleaks), add issue/PR templates, check no workflow exposes secrets to forked PRs.
 - Lock the scope above.
 
