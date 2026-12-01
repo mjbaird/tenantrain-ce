@@ -70,3 +70,27 @@ jobs:
         run: |
           ./scripts/Publish-Evergreen.ps1 -UseSampleData -OutFile "$env:RUNNER_TEMP/evergreen.json" | Format-List
           node tools/check-data.mjs "$env:RUNNER_TEMP/evergreen.json" --sample
+
+  spfx:
+    name: SPFx web part
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spfx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: spfx/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Build (lint + typecheck + unit tests + bundle + package)
+        run: npm run build
+      - name: Bundled sample matches samples/evergreen.sample.json
+        run: git diff --exit-code src/evergreen/evergreen.sample.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evergreen-ce-sppkg
+          path: spfx/sharepoint/solution/evergreen-ce.sppkg
+          if-no-files-found: error

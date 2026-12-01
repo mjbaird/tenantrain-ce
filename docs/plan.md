@@ -115,7 +115,12 @@ PowerShell 7.4 + PnP.PowerShell). Permissions: Graph `ServiceMessage.Read.All` (
 `Sites.Selected`. Users must register their own Entra app (the shared PnP multi-tenant app is
 retired) — provide a one-liner and least-privilege docs.
 
-### Phase 3 — Full-screen SPFx web part
+### Phase 3 — Full-screen SPFx web part ✅
+
+Built on SPFx 1.24.2 (React 18) — see [`spfx/README.md`](../spfx/README.md). Checked against the dashboard in
+screenshots via a local harness; not yet deployed to a tenant. Deferred: the Reports drawer (charts), the RSS news
+panel, and deploying the package / creating the page from `-Install`.
+
 - `supportedHosts`: `SharePointFullPage` (single-part app page) + `SharePointWebPart`.
 - Port the **current** Evergreen UI: masthead, left filter rail, grouped list, detail drawer
   (published/updated dates), theme picker.
@@ -150,7 +155,7 @@ retired) — provide a one-liner and least-privilege docs.
 2. **Message Center visibility** — MC is admin-role-only by default; publishing it to a site is
    a policy decision. README must say so; `-Install` asks for the audience.
 3. **Version-history bloat** — ~2 MB × up to 96 runs/day; mitigated by hash-skip + version limit.
-4. **SPFx version** — `package.json` pins `1.24.0-beta.2`; move to GA before publishing.
+4. **SPFx version** — done: 1.24.2 GA.
 5. **Licensing** — Copilot component needs a Copilot license and an admin-deployed agent; the
    web part must stand alone.
 6. **Scrubbing** — no tenant IDs, URLs, client IDs, or real names anywhere in the repo or its history.
