@@ -1,0 +1,607 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "generated": "2026-11-30T15:00:00Z",
+    "daysBack": 90,
+    "totalMessages": 24,
+    "majorCount": 5,
+    "servicesCount": 20,
+    "generator": "tools/build-sample.mjs",
+    "sample": true
+  },
+  "services": [
+    "Exchange Online",
+    "Microsoft 365 apps",
+    "Microsoft 365 for the web",
+    "Microsoft 365 suite",
+    "Microsoft Clipchamp",
+    "Microsoft Copilot (Microsoft 365)",
+    "Microsoft Defender XDR",
+    "Microsoft Entra",
+    "Microsoft Forms",
+    "Microsoft Intune",
+    "Microsoft OneDrive",
+    "Microsoft Outlook",
+    "Microsoft Purview",
+    "Microsoft Teams",
+    "Microsoft Viva",
+    "Microsoft Word",
+    "Planner",
+    "Power Platform",
+    "SharePoint Online",
+    "Windows Autopatch"
+  ],
+  "tabDefs": [
+    {
+      "key": "all",
+      "label": "All",
+      "count": 24
+    },
+    {
+      "key": "critical-high",
+      "label": "Urgent",
+      "count": 3
+    },
+    {
+      "key": "major",
+      "label": "Major update",
+      "count": 5
+    },
+    {
+      "key": "admin impact",
+      "label": "Admin impact",
+      "count": 14
+    },
+    {
+      "key": "user impact",
+      "label": "User impact",
+      "count": 14
+    },
+    {
+      "key": "new feature",
+      "label": "New feature",
+      "count": 8
+    },
+    {
+      "key": "retirement",
+      "label": "Retirement",
+      "count": 5
+    },
+    {
+      "key": "updated message",
+      "label": "Updated message",
+      "count": 3
+    },
+    {
+      "key": "plan for change",
+      "label": "Plan for change",
+      "count": 9
+    },
+    {
+      "key": "prevent/fix issue",
+      "label": "Prevent/fix issue",
+      "count": 3
+    },
+    {
+      "key": "stay informed",
+      "label": "Stay informed",
+      "count": 12
+    }
+  ],
+  "messages": [
+    {
+      "id": "MC9900101",
+      "title": "Microsoft Teams: Introducing shared meeting recaps for external participants",
+      "service": "Microsoft Teams",
+      "services": [
+        "Microsoft Teams"
+      ],
+      "severity": "normal",
+      "isMajor": true,
+      "tags": [
+        "New feature",
+        "User impact",
+        "Admin impact",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-29T14:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-29T15:00:00Z",
+      "body": "<p>Meeting organizers will be able to share an AI-generated meeting recap with external participants who attended the meeting.</p><p>[When this will happen:]</p><ul><li>Targeted Release: rollout begins early January 2027 and completes by mid-January 2027.</li><li>General Availability (Worldwide): rollout begins late January 2027 and completes by mid-February 2027.</li></ul><p>[How this will affect your organization:]</p><p>The feature is <b>on by default</b>. Organizers see a new <i>Share recap externally</i> option on the recap page. External participants receive a view-only link that expires after 30 days.</p><p>This message is associated with Microsoft 365 Roadmap ID <a href=\"https://www.microsoft.com/microsoft-365/roadmap?searchterms=990101\" target=\"_blank\" rel=\"noopener noreferrer\">990101</a>.</p><p>[What you need to do to prepare:]</p><p>Review your external sharing policies and decide whether to disable the option with the <code>AllowExternalRecapSharing</code> meeting policy setting before rollout.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900101"
+    },
+    {
+      "id": "MC9900102",
+      "title": "(Updated) Exchange Online: Retirement of legacy client access rules",
+      "service": "Exchange Online",
+      "services": [
+        "Exchange Online"
+      ],
+      "severity": "high",
+      "isMajor": true,
+      "tags": [
+        "Updated message",
+        "Admin impact",
+        "Retirement",
+        "Plan for change"
+      ],
+      "actionRequired": "2027-01-14T15:00:00Z",
+      "start": "2026-10-21T13:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-28T14:00:00Z",
+      "body": "<p><b>Updated November 28, 2026:</b> We have updated the rollout timeline below. Thank you for your patience.</p><p>Legacy client access rules will be retired. Existing rules stop being evaluated after the retirement date.</p><p>[When this will happen:]</p><ul><li>Retirement date: <b>January 14, 2027</b> (previously December 1, 2026).</li></ul><p>[How this will affect your organization:]</p><p>Any organization still using legacy client access rules must migrate to Conditional Access before the retirement date, or the restrictions those rules enforce will stop applying.</p><table><thead><tr><th>Rule action</th><th>Conditional Access equivalent</th></tr></thead><tbody><tr><td>Block by protocol</td><td>Client apps condition</td></tr><tr><td>Block by IP range</td><td>Named locations</td></tr></tbody></table><p>[What you need to do to prepare:]</p><p>Run <code>Get-ClientAccessRule</code> to find existing rules and recreate them as Conditional Access policies.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900102"
+    },
+    {
+      "id": "MC9900103",
+      "title": "Microsoft 365 Copilot: Draft from a template in Word now available",
+      "service": "Microsoft Copilot (Microsoft 365)",
+      "services": [
+        "Microsoft Copilot (Microsoft 365)",
+        "Microsoft Word"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Feature update",
+        "User impact",
+        "New feature",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-27T12:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-27T13:00:00Z",
+      "body": "<p>Users can ask Copilot in Word to start a draft from any template stored in their organization's template libraries.</p><p>[When this will happen:]</p><ul><li>General Availability: rollout begins early December 2026 and completes by late December 2026.</li></ul><p>[How this will affect your organization:]</p><p>Users with a Microsoft 365 Copilot license see a <i>Start from a template</i> suggestion in the Copilot pane in Word.</p><p>[What you need to do to prepare:]</p><p>No action is required. Consider letting template library owners know so they can tidy up template names and descriptions.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900103"
+    },
+    {
+      "id": "MC9900104",
+      "title": "Microsoft Entra: Action required to renew federation signing certificates",
+      "service": "Microsoft Entra",
+      "services": [
+        "Microsoft Entra"
+      ],
+      "severity": "critical",
+      "isMajor": true,
+      "tags": [
+        "Admin impact",
+        "Data privacy",
+        "Prevent/fix issue"
+      ],
+      "actionRequired": "2026-12-20T15:00:00Z",
+      "start": "2026-11-26T11:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-26T12:00:00Z",
+      "body": "<p>Some federated domains are using a token signing certificate that expires soon. Sign-ins to those domains will fail once the certificate expires.</p><p>[When this will happen:]</p><ul><li>Action required by: <b>December 20, 2026</b>.</li></ul><p>[How this will affect your organization:]</p><p>Users in affected federated domains will be unable to sign in to Microsoft 365 after the certificate expires.</p><p>[What you need to do to prepare:]</p><p>In the Microsoft Entra admin center, check <i>Federation</i> for any certificates flagged as expiring and roll them over. Organizations not using federation are not affected.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900104"
+    },
+    {
+      "id": "MC9900105",
+      "title": "SharePoint: New page section layouts with flexible columns",
+      "service": "SharePoint Online",
+      "services": [
+        "SharePoint Online"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "New feature",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-24T10:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-24T11:00:00Z",
+      "body": "<p>Page authors get new section layouts that let them resize columns freely instead of choosing from fixed ratios.</p><p>[When this will happen:]</p><ul><li>Targeted Release: mid-December 2026.</li><li>General Availability: early January 2027.</li></ul><p>[How this will affect your organization:]</p><p>Existing pages are unchanged. Authors see the new layouts when adding a section.</p><p>This message is associated with Microsoft 365 Roadmap ID <a href=\"https://www.microsoft.com/microsoft-365/roadmap?searchterms=990105\" target=\"_blank\" rel=\"noopener noreferrer\">990105</a>.</p><p>[What you need to do to prepare:]</p><p>No action is required. You may want to update training for site owners.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900105"
+    },
+    {
+      "id": "MC9900106",
+      "title": "(Updated) OneDrive and SharePoint: Default sharing link expiration for new organizations",
+      "service": "Microsoft OneDrive",
+      "services": [
+        "Microsoft OneDrive",
+        "SharePoint Online"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Updated message",
+        "Admin impact",
+        "User impact",
+        "New feature",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-09-21T14:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-22T15:00:00Z",
+      "body": "<p><b>Updated November 22, 2026:</b> We have updated the rollout timeline below. Thank you for your patience.</p><p>New organizations will have a default expiration of 180 days applied to <i>Anyone</i> links. Existing organizations keep their current settings.</p><p>[When this will happen:]</p><ul><li>Rollout begins mid-December 2026 (previously mid-November) and completes by late January 2027.</li></ul><p>[How this will affect your organization:]</p><p>Only organizations created after the rollout date get the new default.</p><p>[What you need to do to prepare:]</p><p>No action is required for existing organizations.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900106"
+    },
+    {
+      "id": "MC9900107",
+      "title": "Planner: Task dependencies in the board view",
+      "service": "Planner",
+      "services": [
+        "Planner"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Feature update",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-21T13:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-21T14:00:00Z",
+      "body": "<p>Users can see and edit task dependencies directly from cards in the board view.</p><p>[When this will happen:]</p><ul><li>General Availability: rollout begins mid-December 2026 and completes by early January 2027.</li></ul><p>[How this will affect your organization:]</p><p>A dependency indicator appears on cards that have predecessors or successors.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900107"
+    },
+    {
+      "id": "MC9900108",
+      "title": "Microsoft Intune: Update the Company Portal app before the minimum version change",
+      "service": "Microsoft Intune",
+      "services": [
+        "Microsoft Intune"
+      ],
+      "severity": "high",
+      "isMajor": false,
+      "tags": [
+        "Admin impact",
+        "Prevent/fix issue"
+      ],
+      "actionRequired": "2026-12-30T15:00:00Z",
+      "start": "2026-11-19T12:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-19T13:00:00Z",
+      "body": "<p>The minimum supported version of the Company Portal app on Android is increasing.</p><p>[When this will happen:]</p><ul><li>Minimum version enforced from <b>January 6, 2027</b>.</li></ul><p>[How this will affect your organization:]</p><p>Devices running an older Company Portal version will stop receiving policy updates until the app is updated.</p><p>[What you need to do to prepare:]</p><p>Make sure managed Google Play is set to update apps automatically, or ask users to update the app.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900108"
+    },
+    {
+      "id": "MC9900109",
+      "title": "Microsoft Purview: Sensitivity label recommendations in Copilot chat",
+      "service": "Microsoft Purview",
+      "services": [
+        "Microsoft Purview"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "New feature",
+        "Admin impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-17T11:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-17T12:00:00Z",
+      "body": "<p>When Copilot generates content from labeled files, it will recommend the most restrictive sensitivity label among the sources.</p><p>[When this will happen:]</p><ul><li>Public preview: early December 2026.</li><li>General Availability: February 2027.</li></ul><p>[How this will affect your organization:]</p><p>Users see a label recommendation banner. Applying the label stays optional unless mandatory labeling is configured.</p><p>This message is associated with Microsoft 365 Roadmap ID <a href=\"https://www.microsoft.com/microsoft-365/roadmap?searchterms=990109\" target=\"_blank\" rel=\"noopener noreferrer\">990109</a>.</p><p>[What you need to do to prepare:]</p><p>Review your label priority order so recommendations match your intent.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900109"
+    },
+    {
+      "id": "MC9900110",
+      "title": "Microsoft 365 apps: Updated File menu in Word, Excel and PowerPoint for Windows",
+      "service": "Microsoft 365 apps",
+      "services": [
+        "Microsoft 365 apps"
+      ],
+      "severity": "normal",
+      "isMajor": true,
+      "tags": [
+        "User impact",
+        "Feature update",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-15T10:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-15T11:00:00Z",
+      "body": "<p>The File menu (Backstage) in Word, Excel and PowerPoint for Windows is being redesigned with a simpler layout and search.</p><p>[When this will happen:]</p><ul><li>Current Channel: February 2027.</li><li>Monthly Enterprise Channel: March 2027.</li><li>Semi-Annual Enterprise Channel: July 2027.</li></ul><p>[How this will affect your organization:]</p><p>All existing commands remain available. Some are grouped differently.</p><p>[What you need to do to prepare:]</p><p>Update screenshots in internal training and help desk materials.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900110"
+    },
+    {
+      "id": "MC9900111",
+      "title": "Microsoft Teams: Reorder pinned chats with drag and drop on mobile",
+      "service": "Microsoft Teams",
+      "services": [
+        "Microsoft Teams"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Feature update",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-12T14:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-12T15:00:00Z",
+      "body": "<p>Users can reorder pinned chats on Teams for iOS and Android by dragging them.</p><p>[When this will happen:]</p><ul><li>General Availability: rollout begins early December 2026 and completes by mid-December 2026.</li></ul><p>[How this will affect your organization:]</p><p>This is a user-level change with no admin controls.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900111"
+    },
+    {
+      "id": "MC9900112",
+      "title": "Power Platform: Legacy environment backup settings will be removed",
+      "service": "Power Platform",
+      "services": [
+        "Power Platform"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Admin impact",
+        "Retirement",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-09T13:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-09T14:00:00Z",
+      "body": "<p>The legacy backup settings page in the Power Platform admin center is being removed. Backup retention is now managed per environment group.</p><p>[When this will happen:]</p><ul><li>The legacy page is removed on January 31, 2027.</li></ul><p>[How this will affect your organization:]</p><p>Existing retention settings are migrated automatically.</p><p>[What you need to do to prepare:]</p><p>Confirm environment group retention matches your requirements.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900112"
+    },
+    {
+      "id": "MC9900113",
+      "title": "Viva Engage: Now available — answer suggestions in communities",
+      "service": "Microsoft Viva",
+      "services": [
+        "Microsoft Viva"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "New feature",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-11-06T12:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-06T13:00:00Z",
+      "body": "<p>Community members will see suggested answers drawn from previous conversations when they post a question.</p><p>[When this will happen:]</p><ul><li>General Availability: mid-December 2026.</li></ul><p>[How this will affect your organization:]</p><p>Suggestions appear only to the person asking. Community admins can turn the feature off per community.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900113"
+    },
+    {
+      "id": "MC9900114",
+      "title": "(Updated) Microsoft Defender XDR: Unified alert queue becomes the default view",
+      "service": "Microsoft Defender XDR",
+      "services": [
+        "Microsoft Defender XDR"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Updated message",
+        "Admin impact",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-10-01T11:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-11-03T12:00:00Z",
+      "body": "<p><b>Updated November 3, 2026:</b> We have updated the rollout timeline below. Thank you for your patience.</p><p>The unified alert queue will become the default view for incidents and alerts.</p><p>[When this will happen:]</p><ul><li>Rollout begins mid-December 2026 (previously early November).</li></ul><p>[How this will affect your organization:]</p><p>Analysts can still switch back to the classic view until June 2027.</p><p>[What you need to do to prepare:]</p><p>Update any SOC runbooks that reference the classic queue.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900114"
+    },
+    {
+      "id": "MC9900115",
+      "title": "Microsoft Forms: Branching for quiz questions",
+      "service": "Microsoft Forms",
+      "services": [
+        "Microsoft Forms"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Feature update",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-10-31T10:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-10-31T11:00:00Z",
+      "body": "<p>Quiz authors can add branching so respondents see different follow-up questions based on their answers.</p><p>[When this will happen:]</p><ul><li>General Availability: rollout begins early January 2027.</li></ul><p>[How this will affect your organization:]</p><p>Available to all users who can create forms.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900115"
+    },
+    {
+      "id": "MC9900116",
+      "title": "Outlook: End of support for basic authentication in the Outlook add-in platform",
+      "service": "Exchange Online",
+      "services": [
+        "Exchange Online",
+        "Microsoft Outlook"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "User impact",
+        "Admin impact",
+        "Retirement",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-10-27T14:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-10-27T15:00:00Z",
+      "body": "<p>Outlook add-ins that rely on basic authentication tokens will stop working. Add-ins must use nested app authentication.</p><p>[When this will happen:]</p><ul><li>End of support: March 2027.</li></ul><p>[How this will affect your organization:]</p><p>Affected add-ins fail to load data after the change.</p><p>[What you need to do to prepare:]</p><p>Contact your add-in vendors to confirm they support nested app authentication.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900116"
+    },
+    {
+      "id": "MC9900117",
+      "title": "Microsoft 365 Copilot: Notebook sharing with your team",
+      "service": "Microsoft Copilot (Microsoft 365)",
+      "services": [
+        "Microsoft Copilot (Microsoft 365)"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "New feature",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-10-23T13:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-10-23T14:00:00Z",
+      "body": "<p>Users can share a Copilot Notebook with colleagues so the whole team can work from the same references.</p><p>[When this will happen:]</p><ul><li>General Availability: rollout begins late December 2026.</li></ul><p>[How this will affect your organization:]</p><p>Shared notebooks follow the sharing settings of the underlying storage.</p><p>This message is associated with Microsoft 365 Roadmap ID <a href=\"https://www.microsoft.com/microsoft-365/roadmap?searchterms=990117\" target=\"_blank\" rel=\"noopener noreferrer\">990117</a>.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900117"
+    },
+    {
+      "id": "MC9900118",
+      "title": "Microsoft Teams admin center: Bulk policy assignment report",
+      "service": "Microsoft Teams",
+      "services": [
+        "Microsoft Teams"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Feature update",
+        "Admin impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-10-18T12:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-10-18T13:00:00Z",
+      "body": "<p>A new report shows the progress and results of bulk policy assignments.</p><p>[When this will happen:]</p><ul><li>General Availability: mid-December 2026.</li></ul><p>[How this will affect your organization:]</p><p>Admins can find the report under <i>Analytics &amp; reports</i>.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900118"
+    },
+    {
+      "id": "MC9900119",
+      "title": "SharePoint: Classic site usage reports are being retired",
+      "service": "SharePoint Online",
+      "services": [
+        "SharePoint Online"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Admin impact",
+        "Retirement",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-10-12T11:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-10-12T12:00:00Z",
+      "body": "<p>Classic site usage reports will be retired in favor of the modern site usage page.</p><p>[When this will happen:]</p><ul><li>Retirement: February 2027.</li></ul><p>[How this will affect your organization:]</p><p>Links to the classic reports will redirect to the modern page.</p><p>[What you need to do to prepare:]</p><p>Export any classic report data you want to keep before retirement.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900119"
+    },
+    {
+      "id": "MC9900120",
+      "title": "Clipchamp: Brand kits shared across your organization",
+      "service": "Microsoft Clipchamp",
+      "services": [
+        "Microsoft Clipchamp"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "New feature",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-10-06T10:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-10-06T11:00:00Z",
+      "body": "<p>Brand kit owners can share logos, fonts and colors with everyone in the organization.</p><p>[When this will happen:]</p><ul><li>General Availability: January 2027.</li></ul><p>[How this will affect your organization:]</p><p>Users see shared brand kits in the Brand kit panel.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900120"
+    },
+    {
+      "id": "MC9900121",
+      "title": "Windows Autopatch: Reporting delay for quality update status (resolved)",
+      "service": "Windows Autopatch",
+      "services": [
+        "Windows Autopatch"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Admin impact",
+        "Prevent/fix issue"
+      ],
+      "actionRequired": null,
+      "start": "2026-09-29T14:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-09-29T15:00:00Z",
+      "body": "<p>A reporting issue delayed quality update status by up to 48 hours. The issue has been resolved and data has been backfilled.</p><p>[When this will happen:]</p><ul><li>Resolved on September 30, 2026.</li></ul><p>[How this will affect your organization:]</p><p>Reports for the affected period now show complete data.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900121"
+    },
+    {
+      "id": "MC9900122",
+      "title": "Microsoft 365 for the web: Recent files filter by people",
+      "service": "Microsoft 365 for the web",
+      "services": [
+        "Microsoft 365 for the web"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Feature update",
+        "User impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-09-21T13:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-09-21T14:00:00Z",
+      "body": "<p>Users can filter their recent files by the people they collaborate with.</p><p>[When this will happen:]</p><ul><li>General Availability: complete.</li></ul><p>[How this will affect your organization:]</p><p>A new <i>People</i> filter appears on the home page.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900122"
+    },
+    {
+      "id": "MC9900123",
+      "title": "Microsoft 365: Sunset of the legacy file viewer for embedded links",
+      "service": "Microsoft 365 suite",
+      "services": [
+        "Microsoft 365 suite",
+        "Microsoft Teams",
+        "Microsoft OneDrive"
+      ],
+      "severity": "normal",
+      "isMajor": true,
+      "tags": [
+        "Admin impact",
+        "User impact",
+        "Retirement",
+        "Plan for change"
+      ],
+      "actionRequired": null,
+      "start": "2026-09-13T12:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-09-13T13:00:00Z",
+      "body": "<p>Embedded file links in Teams and OneDrive will open in the modern file viewer. The legacy viewer is being sunset.</p><p>[When this will happen:]</p><ul><li>Sunset date: April 2027.</li></ul><p>[How this will affect your organization:]</p><p>Users get a consistent viewing experience. Legacy viewer customizations stop applying.</p><p>[What you need to do to prepare:]</p><p>Check whether any line-of-business apps depend on the legacy viewer URL format.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900123"
+    },
+    {
+      "id": "MC9900124",
+      "title": "Microsoft Entra: Sign-in log retention view in the admin center",
+      "service": "Microsoft Entra",
+      "services": [
+        "Microsoft Entra"
+      ],
+      "severity": "normal",
+      "isMajor": false,
+      "tags": [
+        "Feature update",
+        "Admin impact",
+        "Stay informed"
+      ],
+      "actionRequired": null,
+      "start": "2026-09-05T11:00:00Z",
+      "end": "2027-03-30T15:00:00Z",
+      "lastModified": "2026-09-05T12:00:00Z",
+      "body": "<p>Admins can now see how long each type of sign-in log is retained, directly in the admin center.</p><p>[When this will happen:]</p><ul><li>General Availability: complete.</li></ul><p>[How this will affect your organization:]</p><p>Informational view only; retention periods are not changed.</p><p>[What you need to do to prepare:]</p><p>No action is required.</p>",
+      "url": "https://admin.microsoft.com/Adminportal/Home#/MessageCenter/:/messages/MC9900124"
+    }
+  ]
+}

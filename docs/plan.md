@@ -70,7 +70,10 @@ handled by an explicit full `dataUrl` override.
 - Before going public: scan history for secrets/tenant IDs (e.g. gitleaks), add issue/PR templates, check no workflow exposes secrets to forked PRs.
 - Lock the scope above.
 
-### Phase 1 — Data contract (CE v1)
+### Phase 1 — Data contract (CE v1) ✅
+
+Done — see [data-contract.md](data-contract.md), `schema/`, `tools/` and `samples/`.
+
 - `messages`, `services`, `tabDefs`, `meta { schemaVersion, lastSync, daysBack, generator }`.
 - Drop `planner`, `assignees`, `notify*`, `account`, `tenantId`, `spSiteUrl`.
 - Must stay a **subset** of the suite's schema.

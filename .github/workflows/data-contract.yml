@@ -1,0 +1,27 @@
+name: data contract
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests (tag rules, aggregates, invariants)
+        run: npm test
+      - name: Sample is up to date with the builder
+        run: |
+          npm run sample
+          git diff --exit-code samples/evergreen.sample.json
+      - name: Sample passes contract + tenant-data guard
+        run: npm run check
+      - name: Sample passes the JSON Schema
+        run: npx --yes ajv-cli@5 validate --spec=draft2020 -s schema/evergreen.schema.json -d samples/evergreen.sample.json
