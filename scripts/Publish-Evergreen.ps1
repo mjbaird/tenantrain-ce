@@ -458,12 +458,29 @@ function Invoke-EvergreenGraph {
 }
 
 function Get-EvergreenGraphPages {
-    param([Parameter(Mandatory)][string]$Uri)
-    $next = $Uri
-    while ($next) {
-        $page = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri $next).Text
-        foreach ($v in @($page.value)) { $v }
-        $next = if ($page.PSObject.Properties.Name -contains '@odata.nextLink') { $page.'@odata.nextLink' } else { $null }
+    <# Every item of a Graph collection. For serviceAnnouncement/messages, $top caps the TOTAL
+       returned (no @odata.nextLink beyond it), so asking for pages of 100 silently returned only
+       100 messages. This asks for large chunks, follows any nextLink Graph does send, and also
+       steps on with $skip while a chunk comes back full - so it works whichever way Graph pages.
+       Items are de-duplicated by id. #>
+    param([Parameter(Mandatory)][string]$Uri, [int]$PageSize = 999, [int]$MaxRequests = 200)
+    $sep = if ($Uri.Contains('?')) { '&' } else { '?' }
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $requests = 0
+    for ($skip = 0; ; $skip += $PageSize) {
+        $next = "$Uri$sep`$top=$PageSize&`$skip=$skip"
+        $new = 0
+        while ($next) {
+            if (++$requests -gt $MaxRequests) { throw "Stopped after $MaxRequests Graph requests while listing $Uri." }
+            $page = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri $next).Text
+            foreach ($v in @($page.value)) {
+                if ($null -eq $v) { continue }
+                $key = if ($v.PSObject.Properties.Name -contains 'id') { [string]$v.id } else { [guid]::NewGuid().ToString() }
+                if ($seen.Add($key)) { $new++; $v }
+            }
+            $next = if ($page.PSObject.Properties.Name -contains '@odata.nextLink') { $page.'@odata.nextLink' } else { $null }
+        }
+        if ($new -lt $PageSize) { break }   # a short (or all-duplicate) chunk means we have everything
     }
 }
 
@@ -471,7 +488,7 @@ function Get-EvergreenMessageIndex {
     <# Light listing (no bodies). Falls back to $null if $select isn't honored, in which case
        the caller does a full pull. #>
     try {
-        @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages?$select=id,lastModifiedDateTime,services&$top=100')
+        @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages?$select=id,lastModifiedDateTime,services')
     } catch {
         Write-Verbose "Index listing failed, falling back to a full pull: $_"
         $null
@@ -479,7 +496,7 @@ function Get-EvergreenMessageIndex {
 }
 
 function Get-EvergreenAllMessages {
-    @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages?$top=100')
+    @(Get-EvergreenGraphPages -Uri 'admin/serviceAnnouncement/messages')
 }
 
 function Get-EvergreenOneMessage {
