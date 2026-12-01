@@ -10,9 +10,17 @@ const m: IEvergreenMessage = {
 };
 
 describe('deep links', () => {
-  it('builds <page>#mc=<id>, replacing any existing hash and keeping the query', () => {
-    expect(deepLink('MC1', 'https://contoso.sharepoint.com/sites/TenantRainCE/SitePages/evergreen.aspx?debug=1#mc=MC2'))
-      .toBe('https://contoso.sharepoint.com/sites/TenantRainCE/SitePages/evergreen.aspx?debug=1#mc=MC1');
+  const PAGE = 'https://contoso.sharepoint.com/sites/TenantRainCE/SitePages/evergreen.aspx';
+  it('builds <page>?env=WebView#mc=<id>', () => {
+    expect(deepLink('MC1', PAGE)).toBe(PAGE + '?env=WebView#mc=MC1');
+  });
+  it('keeps other query parameters, replaces any env value and any existing hash', () => {
+    expect(deepLink('MC1', PAGE + '?debug=1#mc=MC2')).toBe(PAGE + '?debug=1&env=WebView#mc=MC1');
+    expect(deepLink('MC1', PAGE + '?env=Embedded&a=b')).toBe(PAGE + '?env=WebView&a=b#mc=MC1');
+    expect(deepLink('MC1', PAGE + '?env=WebView')).toBe(PAGE + '?env=WebView#mc=MC1');
+  });
+  it('round-trips through parseDeepLink', () => {
+    expect(parseDeepLink(deepLink('MC1234567', PAGE + '?debug=1'))).toBe('MC1234567');
   });
   it('parses #mc= and ?mc= links, case-insensitively', () => {
     expect(parseDeepLink('https://x/p.aspx#mc=MC123456')).toBe('MC123456');
@@ -42,7 +50,7 @@ describe('emailHref', () => {
     expect(body).toContain('Service: Exchange Online, Microsoft Outlook');
     expect(body).toContain('Severity: high');
     expect(body).toContain('Rules stop & migrate.');
-    expect(body).toContain('View on dashboard: https://x/p.aspx#mc=MC9900102');
+    expect(body).toContain('View on dashboard: https://x/p.aspx#mc=MC9900102'); // emailHref uses the link it's given
     expect(body).toContain('Open in Admin Center: ' + m.url);
     expect(body).not.toContain('<b>');
   });

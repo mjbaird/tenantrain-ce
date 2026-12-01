@@ -8,9 +8,24 @@ import { htmlToText, localDate } from './model';
 
 const DEEP_LINK_RE = /[?#&]mc=(MC\d+)/i;
 
-/** Link back to this dashboard, opened on one message: <base>#mc=MC123456. */
+/**
+ * Query parameters added to every link back to the dashboard page. env=WebView opens the page
+ * without SharePoint's suite bar and site header (the view SharePoint uses for embedded pages).
+ * Not documented by Microsoft for this use - if it ever stops working, remove it here.
+ */
+export const DASHBOARD_LINK_PARAMS: Readonly<Record<string, string>> = { env: 'WebView' };
+
+/** Link back to this dashboard, opened on one message: <base>?env=WebView#mc=MC123456. */
 export function deepLink(id: string, baseUrl: string): string {
-  return baseUrl.replace(/#.*$/, '') + '#mc=' + encodeURIComponent(id);
+  let base = baseUrl.replace(/#.*$/, '');
+  try {
+    const u = new URL(base);
+    Object.keys(DASHBOARD_LINK_PARAMS).forEach((k) => u.searchParams.set(k, DASHBOARD_LINK_PARAMS[k]));
+    base = u.toString();
+  } catch {
+    // Not an absolute URL (shouldn't happen): link without the extra parameters.
+  }
+  return base + '#mc=' + encodeURIComponent(id);
 }
 
 /** The MC id in a deep link (?mc= or #mc=), upper-cased; undefined if none. */
