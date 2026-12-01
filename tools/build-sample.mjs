@@ -10,7 +10,8 @@
 // exercises those rules. Dates are fixed so the output is reproducible; the demo
 // mode in Publish-Evergreen.ps1 shifts them relative to "now".
 
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDocument, deriveTags, messageUrl } from './lib/evergreen-data.mjs';
 
@@ -368,3 +369,36 @@ const doc = buildDocument(messages, {
 const out = fileURLToPath(new URL('../samples/evergreen.sample.json', import.meta.url));
 writeFileSync(out, JSON.stringify(doc, null, 2) + '\n', 'utf8');
 console.log(`wrote ${out}: ${doc.meta.totalMessages} messages, ${doc.meta.majorCount} major, ${doc.meta.servicesCount} services`);
+
+// ---- Graph-shaped twin of the same messages, for cross-language tests ----
+// Publish-Evergreen.ps1 converts these with its own rules; its tests assert the result
+// equals samples/evergreen.sample.json. Dates are re-expressed in Central time with 7
+// fractional digits (how Graph and PowerShell often show them) so the PowerShell date
+// normalization is exercised too.
+const central = (isoZ) => {
+  if (isoZ == null) return null;
+  const t = new Date(Date.parse(isoZ) - 6 * 3600000).toISOString(); // fixed -06:00 offset
+  return t.replace('.000Z', '.0000000-06:00');
+};
+const byId = new Map(doc.messages.map((m) => [m.id, m]));
+const graph = RAW.map((r) => {
+  const m = byId.get(r.id);
+  return {
+    id: r.id,
+    title: r.title,
+    services: r.services,
+    severity: r.severity,
+    isMajorChange: r.isMajor,
+    tags: r.tags,
+    category: r.category,
+    actionRequiredByDateTime: central(m.actionRequired),
+    startDateTime: central(m.start),
+    endDateTime: central(m.end),
+    lastModifiedDateTime: central(m.lastModified),
+    body: { contentType: 'html', content: r.body }
+  };
+});
+const gout = fileURLToPath(new URL('../scripts/tests/fixtures/graph-messages.sample.json', import.meta.url));
+mkdirSync(dirname(gout), { recursive: true });
+writeFileSync(gout, JSON.stringify({ value: graph }, null, 2) + '\n', 'utf8');
+console.log(`wrote ${gout}: ${graph.length} Graph-shaped messages`);

@@ -44,7 +44,7 @@
       "properties": {
         "generated": {
           "$ref": "#/$defs/dateTime",
-          "description": "When the data was last pulled from Microsoft Graph. The sync uses it as the incremental watermark."
+          "description": "When the data last changed. Runs that change nothing do not rewrite the file."
         },
         "generatedDisplay": {
           "type": "string",
