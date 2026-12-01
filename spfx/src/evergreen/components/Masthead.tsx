@@ -86,7 +86,7 @@ export const Masthead: React.FC<IMastheadProps> = (p) => {
                   Open data file
                 </a>
               )}
-              <a className="gear-menu-item" role="menuitem" href="https://github.com/mjbaird/tr-evergreen-community"
+              <a className="gear-menu-item" role="menuitem" href="https://github.com/mjbaird/tenantrain-ce"
                 target="_blank" rel="noopener noreferrer" onClick={viaHost}>About Evergreen CE</a>
             </div>
             {lookOpen && (

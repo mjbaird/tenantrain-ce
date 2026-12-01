@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/mjbaird/tr-evergreen-community/schema/evergreen.schema.json",
+  "$id": "https://github.com/mjbaird/tenantrain-ce/schema/evergreen.schema.json",
   "title": "Evergreen data file (evergreen.json), schemaVersion 1",
   "description": "Microsoft 365 Message Center data written by Publish-Evergreen.ps1 and read by the Evergreen web part and Copilot component. Additional properties are allowed everywhere so files from the full TenantRain suite (a superset) also validate. See docs/data-contract.md.",
   "type": "object",

@@ -5,9 +5,9 @@
   "id": "68e90e58-16f4-4be4-818b-6e6dc4bd4b64",
   "developer": {
     "name": "TenantRain",
-    "websiteUrl": "https://github.com/mjbaird/tr-evergreen-community",
-    "privacyUrl": "https://github.com/mjbaird/tr-evergreen-community#privacy",
-    "termsOfUseUrl": "https://github.com/mjbaird/tr-evergreen-community/blob/main/LICENSE"
+    "websiteUrl": "https://github.com/mjbaird/tenantrain-ce",
+    "privacyUrl": "https://github.com/mjbaird/tenantrain-ce#privacy",
+    "termsOfUseUrl": "https://github.com/mjbaird/tenantrain-ce/blob/main/LICENSE"
   },
   "icons": {
     "color": "color.png",
