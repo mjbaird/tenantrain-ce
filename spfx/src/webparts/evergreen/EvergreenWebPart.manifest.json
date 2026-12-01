@@ -14,10 +14,10 @@
   "supportsFullBleed": true,
 
   "preconfiguredEntries": [{
-    "groupId": "5c03119e-3074-46fd-976b-c60198311f70", // Advanced
-    "group": { "default": "Advanced" },
+    "groupId": "d24ff4d8-41a5-4e8d-8fb3-11c34e0c49aa", // TenantRain CE (shared by all TenantRain CE web parts)
+    "group": { "default": "TenantRain CE" },
     "title": { "default": "Evergreen — Message Center" },
-    "description": { "default": "Microsoft 365 Message Center dashboard (Evergreen Community Edition)." },
+    "description": { "default": "Microsoft 365 Message Center dashboard (TenantRain CE)." },
     "officeFabricIconFontName": "Megaphone",
     "properties": {
       "dataUrl": "",

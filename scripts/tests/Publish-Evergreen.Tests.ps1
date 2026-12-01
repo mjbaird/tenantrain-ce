@@ -334,7 +334,7 @@ Describe 'Install-EvergreenPage (PnP mocked)' {
         Mock Add-PnPPageWebPart { throw 'Component not found' }
         $out = Install-EvergreenPage -SiteUrl $Site 3>&1   # warning stream -> output; would throw if it failed
         ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' |
-            Should -Match 'Deploy evergreen-ce.sppkg'
+            Should -Match 'Deploy tenantrain-ce.sppkg'
         Should -Invoke Set-PnPPage -Times 0 -Exactly
     }
 }

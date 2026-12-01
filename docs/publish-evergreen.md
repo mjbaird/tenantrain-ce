@@ -1,6 +1,6 @@
 # Publish-Evergreen.ps1
 
-Installs Evergreen CE and keeps `evergreen.json` current **by editing it in place** in a
+Installs Evergreen (TenantRain CE) and keeps `evergreen.json` current **by editing it in place** in a
 SharePoint library. Nothing is written to local disk, so the scheduled run works anywhere:
 Azure Automation, Azure Functions, a GitHub Actions runner, or your own machine.
 
@@ -31,7 +31,7 @@ This writes the synthetic sample, with dates shifted to today, to a local file.
 ### Register an app for interactive sign-in
 
 ```powershell
-Register-PnPEntraIDAppForInteractiveLogin -ApplicationName 'Evergreen CE setup' `
+Register-PnPEntraIDAppForInteractiveLogin -ApplicationName 'TenantRain CE setup' `
   -Tenant contoso.onmicrosoft.com `
   -GraphDelegatePermissions 'ServiceMessage.Read.All', 'Sites.FullControl.All' `
   -SharePointDelegatePermissions 'AllSites.FullControl'
@@ -45,7 +45,7 @@ Keep the client ID it prints. Why these delegated permissions:
 
 ### Run the install
 
-Deploy `evergreen-ce.sppkg` to the tenant app catalog first (see [`spfx/README.md`](../spfx/README.md#build-and-deploy)),
+Deploy `tenantrain-ce.sppkg` to the tenant app catalog first (see [`spfx/README.md`](../spfx/README.md#build-and-deploy)),
 so the install can create the Evergreen page in the same run. If you install first, run `-Install` again after
 deploying. It finishes the page and leaves everything else as it is.
 

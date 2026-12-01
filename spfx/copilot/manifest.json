@@ -14,19 +14,24 @@
     "outline": "outline.png"
   },
   "name": {
-    "short": "Evergreen",
-    "full": "Evergreen — Microsoft 365 Message Center"
+    "short": "TenantRain CE",
+    "full": "TenantRain Community Edition"
   },
   "description": {
     "short": "What's changing in Microsoft 365, from your Message Center.",
-    "full": "Evergreen Community Edition brings your organization's Microsoft 365 Message Center into Copilot: ask what's changing, what's retiring, or what needs action, and get an interactive dashboard you can filter, expand and share."
+    "full": "TenantRain Community Edition brings Microsoft 365 admin dashboards into Copilot. Evergreen shows your organization's Microsoft 365 Message Center: ask what's changing, what's retiring, or what needs action, and get an interactive dashboard you can filter, expand and share."
   },
   "accentColor": "#1A428A",
   "copilotAgents": {
     "declarativeAgents": [
-      { "id": "evergreenAgent", "file": "declarativeAgent.json" }
+      {
+        "id": "tenantRainCeAgent",
+        "file": "declarativeAgent.json"
+      }
     ]
   },
-  "permissions": ["identity"],
+  "permissions": [
+    "identity"
+  ],
   "validDomains": []
 }

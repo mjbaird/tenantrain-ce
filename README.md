@@ -1,7 +1,16 @@
-# Evergreen Community Edition
+# TenantRain Community Edition
 
-**Evergreen CE** is a free, open-source Microsoft 365 **Message Center** dashboard for
-SharePoint and Microsoft 365 Copilot, by TenantRain.
+**TenantRain CE** is a set of free, open-source Microsoft 365 admin dashboards for SharePoint and
+Microsoft 365 Copilot. They all live on one SharePoint site (`/sites/TenantRainCE`) and ship as one SPFx
+package and one Copilot agent.
+
+| Dashboard | Status |
+|---|---|
+| **Evergreen**: Microsoft 365 Message Center (`SitePages/evergreen.aspx`) | In development (this README) |
+| **Pulse**: Microsoft 365 service health | Planned |
+| Home page | Planned |
+
+The rest of this README covers **Evergreen**.
 
 > **Status:** early development. The script, web part and Copilot component are built and tested locally, but not
 > yet in a live tenant. See the [plan](docs/plan.md).
@@ -11,8 +20,8 @@ SharePoint and Microsoft 365 Copilot, by TenantRain.
 | Piece | What it does |
 |---|---|
 | [`scripts/Publish-Evergreen.ps1`](scripts/) | Creates the Evergreen site and library, then keeps `evergreen.json` current by editing it **in place** in SharePoint — no local files, so it runs happily on a schedule (Azure Automation, managed identity, etc.) |
-| [SPFx web part](spfx/) | Full-page Message Center dashboard: filters, tabs, search, and a detail view for every message |
-| [Copilot component](spfx/) | The same dashboard inside Microsoft 365 Copilot — a compact summary inline, the full experience when expanded |
+| [SPFx web part](spfx/) | Full-page Message Center dashboard: filters, tabs, search, sharing, and a detail view for every message. In `tenantrain-ce.sppkg` |
+| [Copilot component](spfx/) | The same dashboard inside Microsoft 365 Copilot (the **TenantRain CE** agent) — a compact summary inline, the full experience when expanded |
 
 ## How it works
 
@@ -31,7 +40,7 @@ No SharePoint lists and no tenant-wide settings are required. Your personal pref
 
 ## What CE doesn't include
 
-Evergreen CE is intentionally simple. Review tracking, service owners and assignments, Planner
+TenantRain CE is intentionally simple. Review tracking, service owners and assignments, Planner
 integration, and assignee alerts are part of the full TenantRain suite.
 
 ## Before you deploy
@@ -60,7 +69,7 @@ node tools/check-data.mjs path/to/evergreen.json
 
 ## Privacy
 
-Evergreen CE sends nothing outside your tenant: no telemetry, no analytics, no external fonts or CDNs.
+TenantRain CE sends nothing outside your tenant: no telemetry, no analytics, no external fonts or CDNs.
 
 - The script reads Message Center through Microsoft Graph and writes one file to your SharePoint site.
 - The web part and Copilot component read that file with the signed-in user's permissions.

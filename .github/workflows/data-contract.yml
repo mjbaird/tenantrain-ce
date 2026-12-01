@@ -72,7 +72,7 @@ jobs:
           node tools/check-data.mjs "$env:RUNNER_TEMP/evergreen.json" --sample
 
   spfx:
-    name: SPFx web part
+    name: SPFx solution
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -91,11 +91,11 @@ jobs:
         run: git diff --exit-code src/evergreen/evergreen.sample.json
       - uses: actions/upload-artifact@v4
         with:
-          name: evergreen-ce-sppkg
-          path: spfx/sharepoint/solution/evergreen-ce.sppkg
+          name: tenantrain-ce-sppkg
+          path: spfx/sharepoint/solution/tenantrain-ce.sppkg
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: evergreen-copilot-agent
-          path: spfx/teams/evergreen.zip
+          name: tenantrain-ce-copilot-agent
+          path: spfx/teams/tenantrain-ce.zip
           if-no-files-found: error

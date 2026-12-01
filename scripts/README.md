@@ -1,6 +1,6 @@
 # scripts
 
-**`Publish-Evergreen.ps1`** installs Evergreen CE and keeps `evergreen.json` current by
+**`Publish-Evergreen.ps1`** installs Evergreen (TenantRain CE) and keeps `evergreen.json` current by
 editing it in place in the SharePoint library. No local files, so it's schedule-friendly.
 
 ```powershell

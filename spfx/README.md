@@ -1,4 +1,4 @@
-# spfx — Evergreen web part and Copilot component
+# spfx — TenantRain CE solution (Evergreen web part and Copilot component)
 
 SharePoint Framework **1.24.2** solution, React 18.
 
@@ -33,7 +33,7 @@ The file is read with the signed-in user's permissions, so a user who can't read
 
 ## Copilot
 
-The **Evergreen** agent has one tool, `ShowEvergreenMessages`, rendered by the Copilot component. The agent itself is a
+The **TenantRain CE** agent has one tool so far, `ShowEvergreenMessages`, rendered by the Copilot component. The agent itself is a
 declarative agent defined in `copilot/`, with its instructions in `copilot/instruction.txt`. Copilot fills in the
 tool's arguments from the prompt:
 
@@ -70,20 +70,20 @@ falls back to the sample with a notice, so the host never waits on the component
 ```bash
 cd spfx
 npm ci
-npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solution/evergreen-ce.sppkg + teams/evergreen.zip
+npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solution/tenantrain-ce.sppkg + teams/tenantrain-ce.zip
 ```
 
-1. Upload `sharepoint/solution/evergreen-ce.sppkg` to your tenant app catalog and choose **Enable this app and add it to all sites** (the package uses `skipFeatureDeployment`).
+1. Upload `sharepoint/solution/tenantrain-ce.sppkg` to your tenant app catalog and choose **Enable this app and add it to all sites** (the package uses `skipFeatureDeployment`).
 2. On the Evergreen site, create a page. Either:
    - **Full page app:** New ▸ *App* ▸ **Evergreen — Message Center**.
-   - **Normal page:** add the web part from the *Advanced* group, ideally in a full-width section.
+   - **Normal page:** add the web part from the *TenantRain CE* group, ideally in a full-width section.
 
-3. **Copilot:** in the app catalog, select the Evergreen app and use **Add to Teams**.
-   - This syncs the Evergreen agent to your tenant's agent catalog.
+3. **Copilot:** in the app catalog, select the TenantRain CE app and use **Add to Teams**.
+   - This syncs the TenantRain CE agent to your tenant's agent catalog.
    - It also fills in the tenant's SharePoint MCP endpoint, which is the `{{TENANT_MCP_URL}}` placeholder in
-     `teams/evergreen.zip`.
+     `teams/tenantrain-ce.zip`.
    - Then make the agent available to users under your Copilot agent policies.
-   - `teams/evergreen.zip` is only for the manual-packaging route Microsoft documents for special cases.
+   - `teams/tenantrain-ce.zip` is only for the manual-packaging route Microsoft documents for special cases.
 
    > Copilot components are generally available with SPFx 1.24 (October 2026). These steps follow Microsoft's SPFx 1.24
    > documentation but **haven't been run against a tenant from this repo yet**. Confirm them on your first

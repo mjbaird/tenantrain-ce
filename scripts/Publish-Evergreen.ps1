@@ -1,11 +1,11 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Installs Evergreen Community Edition and keeps evergreen.json current by editing it in place
+    Installs Evergreen (TenantRain Community Edition) and keeps evergreen.json current by editing it in place
     in a SharePoint document library.
 
 .DESCRIPTION
-    Evergreen CE publishes Microsoft 365 Message Center to a SharePoint site as one JSON file that
+    Evergreen publishes Microsoft 365 Message Center to a SharePoint site as one JSON file that
     the Evergreen web part and Copilot component read.
 
     Default run (schedule this):
@@ -99,7 +99,7 @@ param(
 
     [string[]]$Readers = @(),
     [string]$SyncAppId,
-    [string]$SyncAppDisplayName = 'Evergreen CE sync',
+    [string]$SyncAppDisplayName = 'TenantRain CE sync',
     [ValidateRange(1, 50000)][int]$MaxVersions = 10,
     [string]$SiteTitle = 'TenantRain CE',
     [string]$PageName = 'evergreen',
@@ -707,13 +707,13 @@ function Install-Evergreen {
 
 function Install-EvergreenPage {
     <# SitePages/<PageName>.aspx as a full-page app hosting the Evergreen web part. Shared links
-       (web part and Copilot) point here. Needs evergreen-ce.sppkg deployed to the tenant app
+       (web part and Copilot) point here. Needs tenantrain-ce.sppkg deployed to the tenant app
        catalog first; without it, says so and carries on. Safe to re-run. #>
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$SiteUrl, [string]$PageName = 'evergreen')
     $webPartId = Get-EvergreenWebPartId
     $pageUrl = "$($SiteUrl.TrimEnd('/'))/SitePages/$PageName.aspx"
-    $hint = "Deploy evergreen-ce.sppkg to the tenant app catalog (enable it for all sites), then run -Install again to create $pageUrl."
+    $hint = "Deploy tenantrain-ce.sppkg to the tenant app catalog (enable it for all sites), then run -Install again to create $pageUrl."
     try {
         $page = Get-PnPPage -Identity $PageName -ErrorAction SilentlyContinue
         if (-not $page) {
