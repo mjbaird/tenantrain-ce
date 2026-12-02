@@ -186,7 +186,6 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
         $Stored = ConvertTo-StoredDocument (New-TestDocument $Graph)
     }
     BeforeEach {
-        Mock Resolve-EvergreenDrive { 'drive-1' }
         Mock Get-EvergreenMessageIndex { @($Graph | ForEach-Object { New-IndexEntry $_ }) }
         Mock Get-EvergreenMessageList { $Graph }
         Mock Get-EvergreenOneMessage { $GraphById[$Id] }
@@ -198,7 +197,7 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
         Mock Read-EvergreenFile { [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null; NeedsPublish = $false } }
         $r = Sync-Evergreen @SyncArgs
         $r.Publication | Should -Be 'Published'
-        Should -Invoke Publish-EvergreenFile -Times 1 -Exactly -ParameterFilter { $LibraryName -eq 'SitePages' -and $FileName -eq 'evergreen.json' }
+        Should -Invoke Publish-EvergreenFile -Times 1 -Exactly -ParameterFilter { $Location.File -eq '/sites/TenantRainCE/SitePages/evergreen.json' }
     }
 
     It 'publishes a draft left by an earlier run even when nothing changed' {
@@ -446,118 +445,99 @@ Describe 'Get-EvergreenGraphCollection (Message Center paging)' {
 }
 
 
-Describe 'Publishing the data file (Site Pages drafts)' {
-    BeforeAll {
-        function Get-PnPFile { param($Url, [switch]$AsFileObject) }
-        function Invoke-PnPQuery { }
-        $PubArgs = @{ DriveId = 'drive-1'; FileName = 'evergreen.json'; SiteUrl = 'https://contoso.sharepoint.com/sites/TenantRainCE'; LibraryName = 'SitePages' }
-        function New-FakeDriveItem([string]$Version, [string]$Level = 'published') {
-            [pscustomobject]@{ id = 'item-1'; publication = [pscustomobject]@{ level = $Level; versionId = $Version } }
-        }
-        # Graph stand-in: the item's version lives in $script:Version; checkout/check-in publish it
-        # unless $script:GraphPublishes is false.
-        function Use-FakeGraph {
-            Mock Invoke-EvergreenGraph {
-                if ($Method -eq 'POST' -and $Uri -match ':/checkin$') {
-                    if ($script:GraphPublishes) { $script:Version = "$([int]($script:Version -split '\.')[0] + 1).0" }
-                    return [pscustomobject]@{ StatusCode = 200; Text = '{}' }
-                }
-                if ($Method -eq 'POST') { return [pscustomobject]@{ StatusCode = 200; Text = '{}' } }
-                [pscustomobject]@{ StatusCode = 200; Text = (New-FakeDriveItem $script:Version | ConvertTo-Json -Depth 4) }
-            }
-        }
-    }
-    BeforeEach { $script:GraphPublishes = $true }
-
-    It 'recognises drafts and published versions' {
-        Test-EvergreenNeedsPublish (New-FakeDriveItem '1.0') | Should -BeFalse
-        Test-EvergreenNeedsPublish (New-FakeDriveItem '3.0') | Should -BeFalse
-        Test-EvergreenNeedsPublish (New-FakeDriveItem '0.1') | Should -BeTrue
-        Test-EvergreenNeedsPublish (New-FakeDriveItem '2.3') | Should -BeTrue
-        Test-EvergreenNeedsPublish (New-FakeDriveItem '2.0' 'checkout') | Should -BeTrue
-        Test-EvergreenNeedsPublish ([pscustomobject]@{ id = 'x' }) | Should -BeFalse   # library without versioning
-    }
-
-    It 'does nothing when the file is already a published major version' {
-        $script:Version = '4.0'; Use-FakeGraph
-        Publish-EvergreenFile @PubArgs | Should -Be 'NotNeeded'
-        Should -Invoke Invoke-EvergreenGraph -Times 0 -Exactly -ParameterFilter { $Method -eq 'POST' }
-    }
-
-    It 'publishes a draft through Graph: check out, then check in as published' {
-        $script:Version = '0.1'; Use-FakeGraph
-        Publish-EvergreenFile @PubArgs | Should -Be 'Published'
-        Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Uri -match ':/checkout$' }
-        Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter {
-            $Method -eq 'POST' -and $Uri -match ':/checkin$' -and $Body -match '"checkInAs":"published"' }
-    }
-
-    It "falls back to PnP's File.Publish (the dashboard's method) when Graph leaves a draft" {
-        $script:Version = '1.1'; $script:GraphPublishes = $false; Use-FakeGraph
-        Mock Get-PnPFile {
-            $f = [pscustomobject]@{}
-            $f | Add-Member -MemberType ScriptMethod -Name Publish -Value { param($c) $script:Version = '2.0' }
-            $f
-        }
-        Mock Invoke-PnPQuery { }
-        Publish-EvergreenFile @PubArgs | Should -Be 'Published'
-        Should -Invoke Get-PnPFile -Times 1 -Exactly -ParameterFilter { $Url -eq '/sites/TenantRainCE/SitePages/evergreen.json' }
-    }
-
-    It 'reports a draft and warns when nothing can publish it' {
-        $script:Version = '1.1'; $script:GraphPublishes = $false; Use-FakeGraph
-        Mock Get-PnPFile { throw 'Access denied' }
-        $out = Publish-EvergreenFile @PubArgs 3>&1
-        ($out | Where-Object { $_ -is [string] }) | Should -Be 'Draft'
-        ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' |
-            Should -Match 'still a draft \(Access denied\)'
-    }
-}
-
-
-Describe 'Resolve-EvergreenDrive (document libraries and Site Pages)' {
+Describe 'The data file through SharePoint REST (Site Pages)' {
     BeforeAll {
         $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
-        function Reply($obj) { [pscustomobject]@{ StatusCode = 200; Text = ($obj | ConvertTo-Json -Depth 5) } }
-        function Use-FakeSite([int]$SitePagesDriveStatus = 200) {
-            $script:SitePagesDriveStatus = $SitePagesDriveStatus
-            Mock Invoke-EvergreenGraph {
-                switch -Regex ($Uri) {
-                    '^sites/contoso\.sharepoint\.com:/sites/TenantRainCE' { return Reply @{ id = 'site-1' } }
-                    '^sites/site-1/drives' {
-                        return Reply @{ value = @(@{ id = 'drive-docs'; name = 'Documents'; webUrl = "$Site/Shared%20Documents" }) }
-                    }
-                    '^sites/site-1/lists\?' {
-                        return Reply @{ value = @(
-                            @{ id = 'list-docs'; name = 'Shared Documents'; displayName = 'Documents'; webUrl = "$Site/Shared%20Documents" }
-                            @{ id = 'list-pages'; name = 'SitePages'; displayName = 'Site Pages'; webUrl = "$Site/SitePages" }) }
-                    }
-                    '^sites/site-1/lists/list-pages/drive' {
-                        if ($script:SitePagesDriveStatus -ne 200) { return [pscustomobject]@{ StatusCode = $script:SitePagesDriveStatus; Text = '{}' } }
-                        return Reply @{ id = 'drive-pages' }
-                    }
-                    default { throw "unexpected $Uri" }
+        $Loc = Get-EvergreenFileLocation -SiteUrl $Site -LibraryName 'SitePages' -FileName 'evergreen.json'
+        function Reply([int]$Code, $Obj) { [pscustomobject]@{ StatusCode = $Code; Text = $(if ($null -ne $Obj) { $Obj | ConvertTo-Json -Depth 5 } else { '' }) } }
+        # SharePoint stand-in. $script:File = $null (missing) or @{ Level; ETag; Body };
+        # $script:CanPublish = $false makes Publish/CheckIn leave the draft.
+        function Use-FakeSharePoint {
+            Mock Invoke-EvergreenSharePoint {
+                if ($Uri -match '/Publish\(') {
+                    if ($script:CanPublish) { $script:File.Level = 1 }
+                    return Reply 200 $null
                 }
+                if ($Uri -match '/CheckIn\(') { if ($script:CanPublish) { $script:File.Level = 2 }; return Reply 200 $null }
+                if ($Uri -match 'AddUsingPath') { $script:File = @{ Level = 2; ETag = '"{F},1"'; Body = [Text.Encoding]::UTF8.GetString($Body) }; return Reply 200 @{} }
+                if ($Uri -match '/\$value$' -and $Method -eq 'POST') {
+                    if ($Headers['IF-MATCH'] -ne $script:File.ETag) { return Reply 412 $null }
+                    $script:File.Body = [Text.Encoding]::UTF8.GetString($Body); $script:File.Level = 2; $script:File.ETag = '"{F},9"'
+                    return Reply 204 $null
+                }
+                if (-not $script:File) { return Reply 404 $null }
+                if ($Uri -match '/\$value$') { return [pscustomobject]@{ StatusCode = 200; Text = $script:File.Body } }
+                return Reply 200 @{ ETag = $script:File.ETag; Level = $script:File.Level }
             }
         }
     }
+    BeforeEach { $script:CanPublish = $true; $script:File = $null; Use-FakeSharePoint }
 
-    It 'finds a normal document library in the site''s drives' {
-        Use-FakeSite
-        Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'Documents' | Should -Be 'drive-docs'
-        Should -Invoke Invoke-EvergreenGraph -Times 0 -Exactly -ParameterFilter { $Uri -match '/lists' }
+    It 'builds server-relative paths and escapes quotes and spaces' {
+        $Loc.File | Should -Be '/sites/TenantRainCE/SitePages/evergreen.json'
+        $Loc.FileApi | Should -Be "$Site/_api/web/GetFileByServerRelativePath(decodedurl='%2Fsites%2FTenantRainCE%2FSitePages%2Fevergreen.json')"
+        $Loc.Url | Should -Be "$Site/SitePages/evergreen.json"
+        (Get-EvergreenFileLocation -SiteUrl $Site -LibraryName "Bob's Docs" -FileName 'e.json').FileApi | Should -Match "Bob%27%27s%20Docs"
     }
-    It 'finds Site Pages through the site''s lists (Graph leaves it out of /drives)' {
-        Use-FakeSite
-        Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'SitePages' | Should -Be 'drive-pages'
-        Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'Site Pages' | Should -Be 'drive-pages'
+    It 'reads a missing file as not existing' {
+        (Read-EvergreenFile -Location $Loc).Exists | Should -BeFalse
     }
-    It 'explains when Graph refuses the library''s files' {
-        Use-FakeSite -SitePagesDriveStatus 404
-        { Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'SitePages' } | Should -Throw '*returned HTTP 404*'
+    It 'reads ETag, draft state and content' {
+        $script:File = @{ Level = 2; ETag = '"{F},3"'; Body = '{"schemaVersion":1,"messages":[]}' }
+        $f = Read-EvergreenFile -Location $Loc
+        $f.Exists | Should -BeTrue
+        $f.ETag | Should -Be '"{F},3"'
+        $f.NeedsPublish | Should -BeTrue
+        $f.Document.schemaVersion | Should -Be 1
     }
-    It 'explains when the library does not exist' {
-        Use-FakeSite
-        { Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'Nope' } | Should -Throw "*Library 'Nope' not found*"
+    It 'creates a new file with AddUsingPath (overwrite)' {
+        Write-EvergreenFile -Location $Loc -Json '{"a":1}' | Should -BeTrue
+        Should -Invoke Invoke-EvergreenSharePoint -Times 1 -Exactly -ParameterFilter { $Uri -match "AddUsingPath\(decodedurl='evergreen\.json',overwrite=true\)" }
+        $script:File.Body | Should -Be '{"a":1}'
+    }
+    It 'replaces an existing file only if its ETag still matches (IF-MATCH)' {
+        $script:File = @{ Level = 1; ETag = '"{F},3"'; Body = 'old' }
+        Write-EvergreenFile -Location $Loc -Json 'new' -ETag '"{F},3"' | Should -BeTrue
+        Should -Invoke Invoke-EvergreenSharePoint -Times 1 -Exactly -ParameterFilter { $Headers['X-HTTP-Method'] -eq 'PUT' -and $Headers['IF-MATCH'] -eq '"{F},3"' }
+        Write-EvergreenFile -Location $Loc -Json 'newer' -ETag '"{F},3"' | Should -BeFalse   # someone else wrote it
+        $script:File.Body | Should -Be 'new'
+    }
+    It 'recognises levels: 1 published, 2 draft, 255 checked out' {
+        Test-EvergreenNeedsPublish 1 | Should -BeFalse
+        Test-EvergreenNeedsPublish 2 | Should -BeTrue
+        Test-EvergreenNeedsPublish 255 | Should -BeTrue
+        Test-EvergreenNeedsPublish $null | Should -BeFalse
+    }
+    It 'does nothing when the file is already published' {
+        $script:File = @{ Level = 1; ETag = 'x'; Body = '' }
+        Publish-EvergreenFile -Location $Loc | Should -Be 'NotNeeded'
+        Should -Invoke Invoke-EvergreenSharePoint -Times 0 -Exactly -ParameterFilter { $Method -eq 'POST' }
+    }
+    It 'publishes a draft as a major version' {
+        $script:File = @{ Level = 2; ETag = 'x'; Body = '' }
+        Publish-EvergreenFile -Location $Loc | Should -Be 'Published'
+        Should -Invoke Invoke-EvergreenSharePoint -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Uri -match '/Publish\(comment=' }
+    }
+    It 'checks in (major) then publishes a checked-out file' {
+        $script:File = @{ Level = 255; ETag = 'x'; Body = '' }
+        Publish-EvergreenFile -Location $Loc | Should -Be 'Published'
+        Should -Invoke Invoke-EvergreenSharePoint -Times 1 -Exactly -ParameterFilter { $Uri -match '/CheckIn\(comment=.*,checkintype=1\)' }
+    }
+    It 'reports a draft and warns when publishing does not take' {
+        $script:File = @{ Level = 2; ETag = 'x'; Body = '' }; $script:CanPublish = $false
+        $out = Publish-EvergreenFile -Location $Loc 3>&1
+        ($out | Where-Object { $_ -is [string] }) | Should -Be 'Draft'
+        ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' | Should -Match 'still a draft'
+    }
+    It 'end to end: create, publish, then an unchanged sync leaves it alone' {
+        Mock Get-EvergreenMessageList { @() }
+        Mock Get-EvergreenMessageIndex { @() }
+        $r = Sync-Evergreen -SiteUrl $Site -LibraryName 'SitePages' -FileName 'evergreen.json' -DaysBack 90 -NowUtc ([datetime]'2026-12-01')
+        $r.Status | Should -Be 'Created'
+        $r.Publication | Should -Be 'Published'
+        $script:File.Level | Should -Be 1
+        $r2 = Sync-Evergreen -SiteUrl $Site -LibraryName 'SitePages' -FileName 'evergreen.json' -DaysBack 90 -NowUtc ([datetime]'2026-12-01')
+        $r2.Status | Should -Be 'Unchanged'
+        $r2.Publication | Should -Be 'NotNeeded'
     }
 }

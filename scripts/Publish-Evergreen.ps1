@@ -143,7 +143,8 @@ function Get-EvergreenVersion { '0.1.0' }
 function Get-EvergreenSchemaVersion { 1 }
 # Manifest id of the Evergreen web part (spfx/src/webparts/evergreen/EvergreenWebPart.manifest.json).
 function Get-EvergreenWebPartId { '16e9b84d-23e2-4670-abc9-73ef55a7d534' }
-$script:GetGraphToken = $null   # scriptblock set by Connect-Evergreen
+$script:GetGraphToken = $null        # scriptblocks set by Connect-Evergreen: Graph for Message Center,
+$script:GetSharePointToken = $null   # SharePoint REST for the data file
 
 function Get-EvergreenTabDefinition {
     @(
@@ -514,112 +515,125 @@ function Get-EvergreenOneMessage {
     Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "admin/serviceAnnouncement/messages/$([Uri]::EscapeDataString($Id))").Text
 }
 
-function Resolve-EvergreenDrive {
-    <# Site URL + library name -> Graph drive id. Normal document libraries are listed under the
-       site's /drives. Site Pages (a page library) is not, so the library is then looked up among
-       the site's lists - by URL name (SitePages), name or title - and its drive read from
-       /lists/{id}/drive. #>
-    param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName)
-    $u = [Uri]$SiteUrl
-    $site = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($u.Host):$($u.AbsolutePath.TrimEnd('/'))?`$select=id").Text
-    $lastSegment = { param($url) if ($url) { ([Uri]::UnescapeDataString([string]$url).TrimEnd('/') -split '/')[-1] } else { '' } }
-    $isLibrary = { param($x) $x.name -eq $LibraryName -or (& $lastSegment $x.webUrl) -eq $LibraryName -or
-                 ($x.PSObject.Properties.Name -contains 'displayName' -and $x.displayName -eq $LibraryName) }
+# =====================================================================================
+# The data file - read, conditional write and publish through SharePoint's REST API, with the
+# token from the PnP connection (the same API behind Add-PnPFile and File.Publish). Works for any
+# library, including Site Pages, which Microsoft Graph doesn't expose.
+# =====================================================================================
 
-    $drives = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($site.id)/drives?`$select=id,name,webUrl").Text
-    $drive = @($drives.value) | Where-Object { & $isLibrary $_ } | Select-Object -First 1
-    if ($drive) { return $drive.id }
-
-    $list = $null
-    $next = "sites/$($site.id)/lists?`$select=id,name,displayName,webUrl"
-    while ($next -and -not $list) {
-        $page = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri $next).Text
-        $list = @($page.value) | Where-Object { & $isLibrary $_ } | Select-Object -First 1
-        $next = if ($page.PSObject.Properties.Name -contains '@odata.nextLink') { $page.'@odata.nextLink' } else { $null }
+function Invoke-EvergreenSharePoint {
+    <# One SharePoint REST call with the PnP connection's token. Retries throttling (429/503). #>
+    param(
+        [Parameter(Mandatory)][string]$Uri,
+        [string]$Method = 'GET',
+        $Body,
+        [string]$ContentType,
+        [hashtable]$Headers = @{},
+        [int[]]$AllowStatus = @()
+    )
+    if (-not $script:GetSharePointToken) { throw 'Not connected. Connect-Evergreen must run first.' }
+    for ($attempt = 1; ; $attempt++) {
+        $h = @{ Authorization = "Bearer $(& $script:GetSharePointToken)"; Accept = 'application/json;odata=nometadata' }
+        foreach ($k in $Headers.Keys) { $h[$k] = $Headers[$k] }
+        $params = @{ Uri = $Uri; Method = $Method; Headers = $h; SkipHttpErrorCheck = $true; UseBasicParsing = $true }
+        if ($PSBoundParameters.ContainsKey('Body')) { $params.Body = $Body }
+        if ($ContentType) { $params.ContentType = $ContentType }
+        $resp = Invoke-WebRequest @params
+        $code = [int]$resp.StatusCode
+        if ($code -in 429, 503 -and $attempt -lt 6) {
+            $wait = 5 * $attempt
+            if ($resp.Headers.ContainsKey('Retry-After')) { $wait = [int](@($resp.Headers['Retry-After'])[0]) }
+            Start-Sleep -Seconds ([Math]::Min($wait, 120))
+            continue
+        }
+        if ($code -ge 400 -and $code -notin $AllowStatus) {
+            $hint = if ($code -in 401, 403) { ' (the signed-in identity needs Write on this site; app-only sign-in also needs SharePoint''s Sites.Selected permission - see docs/publish-evergreen.md)' } else { '' }
+            throw "SharePoint $Method $Uri failed: HTTP $code$hint $($resp.Content)"
+        }
+        $text = if ($resp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
+        return [pscustomobject]@{ StatusCode = $code; Headers = $resp.Headers; Text = $text }
     }
-    if (-not $list) { throw "Library '$LibraryName' not found on $SiteUrl. Run with -Install first, or check -LibraryName." }
-    $resp = Invoke-EvergreenGraph -Uri "sites/$($site.id)/lists/$($list.id)/drive?`$select=id" -AllowStatus 400, 403, 404
-    if ($resp.StatusCode -ge 400) {
-        throw ("Found the '$($list.displayName)' library on $SiteUrl, but Microsoft Graph returned HTTP $($resp.StatusCode) " +
-               "for its files, so the data file can't be stored there. Use a document library instead with -LibraryName.")
-    }
-    (Read-EvergreenJsonText $resp.Text).id
 }
 
-function Read-EvergreenFile {
-    <# Returns Exists, ETag and Document. Metadata (eTag) is read BEFORE content, so any write
-       after this point changes the eTag and the conditional write fails safely. #>
-    param([Parameter(Mandatory)][string]$DriveId, [Parameter(Mandatory)][string]$FileName)
-    $path = "drives/$DriveId/root:/$([Uri]::EscapeDataString($FileName))"
-    $meta = Invoke-EvergreenGraph -Uri "$path`?`$select=id,eTag,publication" -AllowStatus 404
-    if ($meta.StatusCode -eq 404) { return [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null; NeedsPublish = $false } }
-    $item = Read-EvergreenJsonText $meta.Text
-    $content = Invoke-EvergreenGraph -Uri "$path`:/content"
-    $doc = $null
-    try { $doc = Read-EvergreenJsonText $content.Text } catch { Write-Warning "Existing $FileName is not valid JSON; it will be rebuilt." }
-    [pscustomobject]@{ Exists = $true; ETag = $item.eTag; Document = $doc; NeedsPublish = (Test-EvergreenNeedsPublish $item) }
-}
-
-function Write-EvergreenFile {
-    <# PUTs the JSON. With -ETag the write only succeeds if the file is unchanged (412 otherwise).
-       Returns $true on success, $false on a 412 conflict. #>
-    param([Parameter(Mandatory)][string]$DriveId, [Parameter(Mandatory)][string]$FileName,
-          [Parameter(Mandatory)][string]$Json, [string]$ETag)
-    $headers = @{}
-    if ($ETag) { $headers['If-Match'] = $ETag }
-    $resp = Invoke-EvergreenGraph -Method PUT -Uri "drives/$DriveId/root:/$([Uri]::EscapeDataString($FileName)):/content" `
-        -Body ([Text.Encoding]::UTF8.GetBytes($Json)) -ContentType 'application/json' -Headers $headers -AllowStatus 412
-    return $resp.StatusCode -ne 412
+function Get-EvergreenFileLocation {
+    <# Where the data file lives: the site's REST root and server-relative folder and file paths. #>
+    param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName, [Parameter(Mandatory)][string]$FileName)
+    $site = $SiteUrl.TrimEnd('/')
+    $folder = ([Uri]$site).AbsolutePath.TrimEnd('/') + '/' + $LibraryName.Trim('/')
+    $enc = { param($path) [Uri]::EscapeDataString($path.Replace("'", "''")) }
+    [pscustomobject]@{
+        Api      = "$site/_api/web"
+        Folder   = $folder
+        File     = "$folder/$FileName"
+        FileApi  = "$site/_api/web/GetFileByServerRelativePath(decodedurl='$(& $enc "$folder/$FileName")')"
+        AddApi   = "$site/_api/web/GetFolderByServerRelativePath(decodedurl='$(& $enc $folder)')/Files/AddUsingPath(decodedurl='$(& $enc $FileName)',overwrite=true)"
+        Url      = "$site/$($LibraryName.Trim('/'))/$FileName"
+        FileName = $FileName
+    }
 }
 
 function Test-EvergreenNeedsPublish {
-    <# True when a driveItem is a draft (minor version, e.g. 1.1) or checked out - i.e. site readers
-       still see the previous published version. Libraries without minor versioning report a
-       major version (or no publication facet) and never need publishing. #>
-    param($Item)
-    if (-not $Item -or $Item.PSObject.Properties.Name -notcontains 'publication' -or -not $Item.publication) { return $false }
-    $pub = $Item.publication
-    $level = if ($pub.PSObject.Properties.Name -contains 'level') { [string]$pub.level } else { '' }
-    $ver = if ($pub.PSObject.Properties.Name -contains 'versionId') { [string]$pub.versionId } else { '' }
-    return ($level -and $level -ne 'published') -or ($ver -match '^\d+\.(\d+)$' -and $Matches[1] -ne '0')
+    <# True when site readers can't see the latest content yet: SharePoint file Level 2 (draft
+       minor version) or 255 (checked out). Level 1 is published; libraries without minor
+       versions always report 1. #>
+    param($Level)
+    return ($null -ne $Level -and "$Level" -ne '' -and [int]$Level -ne 1)
+}
+
+function Read-EvergreenFile {
+    <# Returns Exists, ETag, NeedsPublish and Document. The ETag is read BEFORE the content, so a
+       write by anyone after this point changes it and the conditional write fails safely. #>
+    param([Parameter(Mandatory)]$Location)
+    $meta = Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)?`$select=ETag,Level" -AllowStatus 404
+    if ($meta.StatusCode -eq 404) { return [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null; NeedsPublish = $false } }
+    $info = Read-EvergreenJsonText $meta.Text
+    $content = Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)/`$value"
+    $doc = $null
+    try { $doc = Read-EvergreenJsonText $content.Text } catch { Write-Warning "Existing $($Location.FileName) is not valid JSON; it will be rebuilt." }
+    [pscustomobject]@{ Exists = $true; ETag = $info.ETag; Document = $doc; NeedsPublish = (Test-EvergreenNeedsPublish $info.Level) }
+}
+
+function Write-EvergreenFile {
+    <# Writes the JSON. With -ETag it replaces the file only if it is unchanged since it was read
+       (IF-MATCH; HTTP 412 otherwise). Without -ETag it creates or overwrites the file.
+       Returns $true on success, $false on a 412 conflict. #>
+    param([Parameter(Mandatory)]$Location, [Parameter(Mandatory)][string]$Json, [string]$ETag)
+    $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
+    if ($ETag) {
+        $resp = Invoke-EvergreenSharePoint -Method POST -Uri "$($Location.FileApi)/`$value" -Body $bytes `
+            -ContentType 'application/octet-stream' -Headers @{ 'X-HTTP-Method' = 'PUT'; 'IF-MATCH' = $ETag } -AllowStatus 412
+        return $resp.StatusCode -ne 412
+    }
+    [void](Invoke-EvergreenSharePoint -Method POST -Uri $Location.AddApi -Body $bytes -ContentType 'application/octet-stream')
+    return $true
 }
 
 function Publish-EvergreenFile {
-    <# Makes the data file visible to site readers. Site Pages keeps draft (minor) versions, so
-       an upload stays an unpublished draft until it is published as a major version - the same
-       step the TenantRain dashboard does after uploading. Tries Microsoft Graph first (check out,
-       then check in as published: needs only the sync's Sites.Selected grant), then PnP's
-       File.Publish (the dashboard's method; with app-only auth this needs SharePoint permissions
-       too). Returns NotNeeded, Published or Draft; Draft also writes a warning. #>
-    param([Parameter(Mandatory)][string]$DriveId, [Parameter(Mandatory)][string]$FileName,
-          [Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName)
-    $path = "drives/$DriveId/root:/$([Uri]::EscapeDataString($FileName))"
-    $state = { Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "$path`?`$select=id,publication").Text }
-    if (-not (Test-EvergreenNeedsPublish (& $state))) { return 'NotNeeded' }
+    <# Makes the data file visible to site readers. Site Pages keeps draft (minor) versions, so a
+       written file stays an unpublished draft until it is published as a major version - the
+       step the TenantRain dashboard does after Add-PnPFile. Checks the result by reading the
+       file's level back. Returns NotNeeded, Published or Draft; Draft also writes a warning. #>
+    param([Parameter(Mandatory)]$Location)
+    $level = { (Read-EvergreenJsonText (Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)?`$select=Level").Text).Level }
+    $now = & $level
+    if (-not (Test-EvergreenNeedsPublish $now)) { return 'NotNeeded' }
 
-    $comment = "Published by Publish-Evergreen.ps1 $(Get-EvergreenVersion)"
+    $comment = [Uri]::EscapeDataString("Published by Publish-Evergreen.ps1 $(Get-EvergreenVersion)".Replace("'", "''"))
+    $why = 'it stayed a draft'
     try {
-        [void](Invoke-EvergreenGraph -Method POST -Uri "$path`:/checkout" -AllowStatus 400, 409, 423)
-        [void](Invoke-EvergreenGraph -Method POST -Uri "$path`:/checkin" -ContentType 'application/json' `
-            -Body (@{ checkInAs = 'published'; comment = $comment } | ConvertTo-Json -Compress))
-    } catch {
-        Write-Verbose "Graph publish didn't complete: $($_.Exception.Message)"
-    }
-    if (-not (Test-EvergreenNeedsPublish (& $state))) { return 'Published' }
-
-    $why = 'Graph check-in left it as a draft'
-    try {
-        $serverRelative = ([Uri]$SiteUrl).AbsolutePath.TrimEnd('/') + "/$LibraryName/$FileName"
-        $file = Get-PnPFile -Url $serverRelative -AsFileObject -ErrorAction Stop
-        $file.Publish($comment)
-        Invoke-PnPQuery -ErrorAction Stop
-        if (-not (Test-EvergreenNeedsPublish (& $state))) { return 'Published' }
+        if ([int]$now -eq 255) {   # checked out (libraries that require check-out): major check-in
+            [void](Invoke-EvergreenSharePoint -Method POST -Uri "$($Location.FileApi)/CheckIn(comment='$comment',checkintype=1)")
+        }
+        if (Test-EvergreenNeedsPublish (& $level)) {
+            [void](Invoke-EvergreenSharePoint -Method POST -Uri "$($Location.FileApi)/Publish(comment='$comment')")
+        }
+        if (-not (Test-EvergreenNeedsPublish (& $level))) { return 'Published' }
     } catch {
         $why = $_.Exception.Message
     }
-    Write-Warning ("$FileName was written but is still a draft ($why). Site readers - the dashboard and Truffle - see the " +
-        "previous published version until it is published. Publish it in the $LibraryName library, or see " +
-        "docs/publish-evergreen.md (Publishing the data file).")
+    Write-Warning ("$($Location.FileName) was written but is still a draft ($why). Site readers - the dashboard and Truffle - see " +
+        "the previous published version until it is published. Publish it in the library, or see docs/publish-evergreen.md " +
+        "(Publishing the data file).")
     return 'Draft'
 }
 
@@ -678,12 +692,11 @@ function Sync-Evergreen {
           [Parameter(Mandatory)][string]$FileName, [int]$DaysBack, [string[]]$Wanted, [switch]$Full,
           [int]$MaxWriteAttempts = 3,   # retries when someone else wrote the file (HTTP 412)
           [DateTime]$NowUtc = [DateTime]::UtcNow)
-    $driveId = Resolve-EvergreenDrive -SiteUrl $SiteUrl -LibraryName $LibraryName
-    $location = "$($SiteUrl.TrimEnd('/'))/$LibraryName/$FileName"
-    $publish = @{ DriveId = $driveId; FileName = $FileName; SiteUrl = $SiteUrl; LibraryName = $LibraryName }
+    $where = Get-EvergreenFileLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+    $location = $where.Url
 
     for ($attempt = 1; $attempt -le $MaxWriteAttempts; $attempt++) {
-        $file = Read-EvergreenFile -DriveId $driveId -FileName $FileName
+        $file = Read-EvergreenFile -Location $where
         $full = $Full -or -not $file.Exists -or -not $file.Document -or $file.Document.schemaVersion -ne (Get-EvergreenSchemaVersion)
         $r = Get-EvergreenMergedDocument -ExistingDocument $file.Document -DaysBack $DaysBack -Wanted $Wanted -Full:$full -NowUtc $NowUtc
 
@@ -697,7 +710,7 @@ function Sync-Evergreen {
             $summary.Status = 'Unchanged'
             # A previous run may have written a draft it couldn't publish: finish the job.
             $summary.Publication = if ($file.NeedsPublish -and $PSCmdlet.ShouldProcess($location, 'Publish evergreen.json')) {
-                Publish-EvergreenFile @publish } else { 'NotNeeded' }
+                Publish-EvergreenFile -Location $where } else { 'NotNeeded' }
             return $summary
         }
         if (-not $PSCmdlet.ShouldProcess($location, 'Write evergreen.json')) {
@@ -705,9 +718,9 @@ function Sync-Evergreen {
             return $summary
         }
         $etag = if ($file.Exists) { $file.ETag } else { $null }
-        if (Write-EvergreenFile -DriveId $driveId -FileName $FileName -Json (ConvertTo-EvergreenJson $r.Document) -ETag $etag) {
+        if (Write-EvergreenFile -Location $where -Json (ConvertTo-EvergreenJson $r.Document) -ETag $etag) {
             $summary.Status = if ($file.Exists) { 'Updated' } else { 'Created' }
-            $summary.Publication = Publish-EvergreenFile @publish
+            $summary.Publication = Publish-EvergreenFile -Location $where
             return $summary
         }
         Write-Warning "$FileName changed while syncing (attempt $attempt of $MaxWriteAttempts); re-reading."
@@ -720,12 +733,12 @@ function Publish-EvergreenDocument {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)]$Document, [Parameter(Mandatory)][string]$SiteUrl,
           [Parameter(Mandatory)][string]$LibraryName, [Parameter(Mandatory)][string]$FileName)
-    $driveId = Resolve-EvergreenDrive -SiteUrl $SiteUrl -LibraryName $LibraryName
-    $location = "$($SiteUrl.TrimEnd('/'))/$LibraryName/$FileName"
+    $where = Get-EvergreenFileLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+    $location = $where.Url
     $publication = ''
     if ($PSCmdlet.ShouldProcess($location, 'Write evergreen.json')) {
-        [void](Write-EvergreenFile -DriveId $driveId -FileName $FileName -Json (ConvertTo-EvergreenJson $Document))
-        $publication = Publish-EvergreenFile -DriveId $driveId -FileName $FileName -SiteUrl $SiteUrl -LibraryName $LibraryName
+        [void](Write-EvergreenFile -Location $where -Json (ConvertTo-EvergreenJson $Document))
+        $publication = Publish-EvergreenFile -Location $where
     }
     [pscustomobject]@{ Status = 'Created'; Added = $Document.meta.totalMessages; Updated = 0; Removed = 0
                        Total = $Document.meta.totalMessages; Location = $location; Publication = $publication }
@@ -760,6 +773,7 @@ function Connect-Evergreen {
     }
     Connect-PnPOnline @p
     $script:GetGraphToken = { Get-PnPAccessToken -ResourceTypeName Graph }
+    $script:GetSharePointToken = { Get-PnPAccessToken -ResourceTypeName SharePoint }
 }
 
 function Install-Evergreen {

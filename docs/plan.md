@@ -121,7 +121,8 @@ tenant run still to do. Deviations from the original plan are noted inline.
 
 **Auth:** interactive, certificate (app-only), or **managed identity** (Azure Automation,
 PowerShell 7.4 + PnP.PowerShell). Permissions: Graph `ServiceMessage.Read.All` (application) +
-`Sites.Selected`. Users must register their own Entra app (the shared PnP multi-tenant app is
+SharePoint `Sites.Selected`. The data file goes through SharePoint REST, because Graph doesn't expose Site Pages
+(found on the first live install). Users must register their own Entra app (the shared PnP multi-tenant app is
 retired) — provide a one-liner and least-privilege docs.
 
 ### Phase 3 — Full-screen SPFx web part ✅
