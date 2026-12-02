@@ -345,6 +345,12 @@ Describe 'Install-EvergreenPage (PnP mocked)' {
         Should -Invoke Add-PnPPageWebPart -Times 1 -Exactly -ParameterFilter { $Component -eq $WpId }
         Should -Invoke Set-PnPPage -Times 1 -Exactly -ParameterFilter { $Publish }
     }
+    It 'prints the page address with ?env=WebView (not an empty variable)' {
+        Mock Get-PnPPage { [pscustomobject]@{ Name = 'evergreen' } }
+        Mock Get-PnPPageComponent { @([pscustomobject]@{ WebPartId = $WpId }) }
+        $info = Install-EvergreenPage -SiteUrl $Site 6>&1 | ForEach-Object { "$_" }
+        ($info -join ' ') | Should -Match ([regex]::Escape("$Site/SitePages/evergreen.aspx?env=WebView"))
+    }
     It 'leaves a finished page alone' {
         Mock Get-PnPPage { [pscustomobject]@{ Name = 'evergreen' } }
         Mock Get-PnPPageComponent { @([pscustomobject]@{ WebPartId = $WpId }) }
@@ -372,22 +378,26 @@ Describe 'Install-EvergreenPage (PnP mocked)' {
 
 Describe 'Set-EvergreenSiteChrome (PnP mocked)' {
     BeforeAll {
-        function Set-PnPWeb { param($HeaderLayout, [switch]$HideTitleInHeader, $QuickLaunchEnabled, $FooterEnabled) }
+        function Set-PnPWeb { param($HeaderLayout, [switch]$HideTitleInHeader, $QuickLaunchEnabled) }
+        function Set-PnPFooter { param($Enabled) }
         $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
     }
     It 'sets a minimal header and hides title, navigation and footer' {
         Mock Set-PnPWeb { }
+        Mock Set-PnPFooter { }
         Set-EvergreenSiteChrome -SiteUrl $Site 6>$null
-        Should -Invoke Set-PnPWeb -Times 4 -Exactly
+        Should -Invoke Set-PnPWeb -Times 3 -Exactly
+        Should -Invoke Set-PnPFooter -Times 1 -Exactly -ParameterFilter { $Enabled -eq $false }
         Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $HeaderLayout -eq 'Minimal' }
         Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $HideTitleInHeader }
         Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $QuickLaunchEnabled -eq $false }
-        Should -Invoke Set-PnPWeb -Times 1 -Exactly -ParameterFilter { $FooterEnabled -eq $false }
     }
     It 'keeps going when one setting fails and says where to set it by hand' {
         Mock Set-PnPWeb { if ($QuickLaunchEnabled -eq $false) { throw 'not supported' } }
+        Mock Set-PnPFooter { }
         $out = Set-EvergreenSiteChrome -SiteUrl $Site 3>&1 6>$null
-        Should -Invoke Set-PnPWeb -Times 4 -Exactly
+        Should -Invoke Set-PnPWeb -Times 3 -Exactly
+        Should -Invoke Set-PnPFooter -Times 1 -Exactly
         ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' |
             Should -Match 'Site navigation visibility: Off'
     }
@@ -501,5 +511,53 @@ Describe 'Publishing the data file (Site Pages drafts)' {
         ($out | Where-Object { $_ -is [string] }) | Should -Be 'Draft'
         ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' |
             Should -Match 'still a draft \(Access denied\)'
+    }
+}
+
+
+Describe 'Resolve-EvergreenDrive (document libraries and Site Pages)' {
+    BeforeAll {
+        $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
+        function Reply($obj) { [pscustomobject]@{ StatusCode = 200; Text = ($obj | ConvertTo-Json -Depth 5) } }
+        function Use-FakeSite([int]$SitePagesDriveStatus = 200) {
+            $script:SitePagesDriveStatus = $SitePagesDriveStatus
+            Mock Invoke-EvergreenGraph {
+                switch -Regex ($Uri) {
+                    '^sites/contoso\.sharepoint\.com:/sites/TenantRainCE' { return Reply @{ id = 'site-1' } }
+                    '^sites/site-1/drives' {
+                        return Reply @{ value = @(@{ id = 'drive-docs'; name = 'Documents'; webUrl = "$Site/Shared%20Documents" }) }
+                    }
+                    '^sites/site-1/lists\?' {
+                        return Reply @{ value = @(
+                            @{ id = 'list-docs'; name = 'Shared Documents'; displayName = 'Documents'; webUrl = "$Site/Shared%20Documents" }
+                            @{ id = 'list-pages'; name = 'SitePages'; displayName = 'Site Pages'; webUrl = "$Site/SitePages" }) }
+                    }
+                    '^sites/site-1/lists/list-pages/drive' {
+                        if ($script:SitePagesDriveStatus -ne 200) { return [pscustomobject]@{ StatusCode = $script:SitePagesDriveStatus; Text = '{}' } }
+                        return Reply @{ id = 'drive-pages' }
+                    }
+                    default { throw "unexpected $Uri" }
+                }
+            }
+        }
+    }
+
+    It 'finds a normal document library in the site''s drives' {
+        Use-FakeSite
+        Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'Documents' | Should -Be 'drive-docs'
+        Should -Invoke Invoke-EvergreenGraph -Times 0 -Exactly -ParameterFilter { $Uri -match '/lists' }
+    }
+    It 'finds Site Pages through the site''s lists (Graph leaves it out of /drives)' {
+        Use-FakeSite
+        Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'SitePages' | Should -Be 'drive-pages'
+        Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'Site Pages' | Should -Be 'drive-pages'
+    }
+    It 'explains when Graph refuses the library''s files' {
+        Use-FakeSite -SitePagesDriveStatus 404
+        { Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'SitePages' } | Should -Throw '*returned HTTP 404*'
+    }
+    It 'explains when the library does not exist' {
+        Use-FakeSite
+        { Resolve-EvergreenDrive -SiteUrl $Site -LibraryName 'Nope' } | Should -Throw "*Library 'Nope' not found*"
     }
 }

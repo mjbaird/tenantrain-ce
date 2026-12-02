@@ -515,16 +515,35 @@ function Get-EvergreenOneMessage {
 }
 
 function Resolve-EvergreenDrive {
-    <# Site URL + library name -> Graph drive id. #>
+    <# Site URL + library name -> Graph drive id. Normal document libraries are listed under the
+       site's /drives. Site Pages (a page library) is not, so the library is then looked up among
+       the site's lists - by URL name (SitePages), name or title - and its drive read from
+       /lists/{id}/drive. #>
     param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName)
     $u = [Uri]$SiteUrl
     $site = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($u.Host):$($u.AbsolutePath.TrimEnd('/'))?`$select=id").Text
+    $lastSegment = { param($url) if ($url) { ([Uri]::UnescapeDataString([string]$url).TrimEnd('/') -split '/')[-1] } else { '' } }
+    $isLibrary = { param($x) $x.name -eq $LibraryName -or (& $lastSegment $x.webUrl) -eq $LibraryName -or
+                 ($x.PSObject.Properties.Name -contains 'displayName' -and $x.displayName -eq $LibraryName) }
+
     $drives = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($site.id)/drives?`$select=id,name,webUrl").Text
-    $drive = @($drives.value) | Where-Object {
-        $_.name -eq $LibraryName -or ([Uri]::UnescapeDataString($_.webUrl) -split '/')[-1] -eq $LibraryName
-    } | Select-Object -First 1
-    if (-not $drive) { throw "Library '$LibraryName' not found on $SiteUrl. Run with -Install first." }
-    $drive.id
+    $drive = @($drives.value) | Where-Object { & $isLibrary $_ } | Select-Object -First 1
+    if ($drive) { return $drive.id }
+
+    $list = $null
+    $next = "sites/$($site.id)/lists?`$select=id,name,displayName,webUrl"
+    while ($next -and -not $list) {
+        $page = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri $next).Text
+        $list = @($page.value) | Where-Object { & $isLibrary $_ } | Select-Object -First 1
+        $next = if ($page.PSObject.Properties.Name -contains '@odata.nextLink') { $page.'@odata.nextLink' } else { $null }
+    }
+    if (-not $list) { throw "Library '$LibraryName' not found on $SiteUrl. Run with -Install first, or check -LibraryName." }
+    $resp = Invoke-EvergreenGraph -Uri "sites/$($site.id)/lists/$($list.id)/drive?`$select=id" -AllowStatus 400, 403, 404
+    if ($resp.StatusCode -ge 400) {
+        throw ("Found the '$($list.displayName)' library on $SiteUrl, but Microsoft Graph returned HTTP $($resp.StatusCode) " +
+               "for its files, so the data file can't be stored there. Use a document library instead with -LibraryName.")
+    }
+    (Read-EvergreenJsonText $resp.Text).id
 }
 
 function Read-EvergreenFile {
@@ -805,16 +824,16 @@ function Set-EvergreenSiteChrome {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$SiteUrl)
     $settings = @(
-        @{ What = 'Minimal site header';  Params = @{ HeaderLayout = 'Minimal' };   Manual = 'Change the look > Header > Layout: Minimal' }
-        @{ What = 'Hide the site title';  Params = @{ HideTitleInHeader = $true };  Manual = 'Change the look > Header > Site title visibility: Off' }
-        @{ What = 'Hide site navigation'; Params = @{ QuickLaunchEnabled = $false }; Manual = 'Change the look > Navigation > Site navigation visibility: Off' }
-        @{ What = 'Hide the site footer'; Params = @{ FooterEnabled = $false };     Manual = 'Change the look > Footer > Enable: Off' }
+        @{ What = 'Minimal site header';  Command = 'Set-PnPWeb';    Params = @{ HeaderLayout = 'Minimal' };   Manual = 'Change the look > Header > Layout: Minimal' }
+        @{ What = 'Hide the site title';  Command = 'Set-PnPWeb';    Params = @{ HideTitleInHeader = $true };  Manual = 'Change the look > Header > Site title visibility: Off' }
+        @{ What = 'Hide site navigation'; Command = 'Set-PnPWeb';    Params = @{ QuickLaunchEnabled = $false }; Manual = 'Change the look > Navigation > Site navigation visibility: Off' }
+        @{ What = 'Hide the site footer'; Command = 'Set-PnPFooter'; Params = @{ Enabled = $false };           Manual = 'Change the look > Footer > Enable: Off' }
     )
     foreach ($s in $settings) {
         if (-not $PSCmdlet.ShouldProcess($SiteUrl, $s.What)) { continue }
         try {
             $p = $s.Params
-            Set-PnPWeb @p -ErrorAction Stop | Out-Null
+            & $s.Command @p -ErrorAction Stop | Out-Null
             Write-Host "$($s.What)" -ForegroundColor Green
         } catch {
             Write-Warning "Couldn't $($s.What.ToLower()) ($($_.Exception.Message)). In the site: Settings > $($s.Manual)."
@@ -841,13 +860,13 @@ function Install-EvergreenPage {
         $hasPart = @(Get-PnPPageComponent -Page $PageName -ErrorAction SilentlyContinue |
             Where-Object { [string]$_.WebPartId -eq $webPartId }).Count -gt 0
         if ($hasPart) {
-            Write-Host "Page ready: $pageUrl?env=WebView" -ForegroundColor DarkGray
+            Write-Host "Page ready: $($pageUrl)?env=WebView" -ForegroundColor DarkGray
             return
         }
         if ($PSCmdlet.ShouldProcess($pageUrl, 'Add the Evergreen web part and publish')) {
             Add-PnPPageWebPart -Page $PageName -Component $webPartId -ErrorAction Stop | Out-Null
             Set-PnPPage -Identity $PageName -Publish -ErrorAction Stop | Out-Null
-            Write-Host "Published $pageUrl with the Evergreen web part. Open it without SharePoint's bars: $pageUrl?env=WebView" -ForegroundColor Green
+            Write-Host "Published $pageUrl with the Evergreen web part. Open it without SharePoint's bars: $($pageUrl)?env=WebView" -ForegroundColor Green
         }
     } catch {
         Write-Warning "Couldn't finish $pageUrl ($($_.Exception.Message)). $hint"
