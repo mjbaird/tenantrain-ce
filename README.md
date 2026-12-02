@@ -47,7 +47,7 @@ All screenshots use the synthetic sample data.
 Microsoft Graph (Message Center)
         │   Publish-Evergreen.ps1 (scheduled)
         ▼   read → merge changes in memory → write back
-/sites/TenantRainCE/Evergreen/evergreen.json
+/sites/TenantRainCE/SitePages/evergreen.json
         │
         ├──► SPFx web part (SharePoint page)
         └──► Copilot component (Microsoft 365 Copilot)
