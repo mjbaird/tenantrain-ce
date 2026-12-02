@@ -1,6 +1,6 @@
 {
   "name": "tenantrain-ce",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "TenantRain Community Edition \u2014 SPFx web parts and Copilot components (Evergreen; Pulse to come)",
   "license": "MIT",
