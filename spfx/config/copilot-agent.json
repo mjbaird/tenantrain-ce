@@ -1,0 +1,16 @@
+{
+  "$schema": "../node_modules/@microsoft/spfx-heft-plugins/lib-commonjs/plugins/copilotAgentPlugin/copilot-agent.schema.json",
+  "agents": [
+    {
+      "name": {
+        "default": "TenantRain CE"
+      },
+      "description": {
+        "default": "Microsoft 365 admin insights from TenantRain CE: Message Center changes (Evergreen)."
+      },
+      "components": [
+        "bc1ac88b-e774-460b-9085-bdfd32f114ee"
+      ]
+    }
+  ]
+}
