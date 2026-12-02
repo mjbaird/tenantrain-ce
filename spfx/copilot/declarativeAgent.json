@@ -1,8 +1,8 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.8/schema.json",
   "version": "v1.8",
-  "name": "TenantRain CE",
-  "description": "What's changing in Microsoft 365 for your organization: Message Center updates, retirements and admin actions from Evergreen, part of TenantRain Community Edition.",
+  "name": "Truffle",
+  "description": "Truffle digs up what's changing in Microsoft 365 for your organization: Message Center updates, new features, retirements and the actions admins need to take.",
   "instructions": "$[file('instruction.txt')]",
   "conversation_starters": [
     {
@@ -11,24 +11,20 @@
     },
     {
       "title": "Act now",
-      "text": "Is there anything urgent I need to act on?"
+      "text": "Dig up anything I need to act on."
     },
     {
       "title": "Retirements",
-      "text": "Show me upcoming retirements."
+      "text": "Sniff out upcoming retirements."
     },
     {
       "title": "Teams",
-      "text": "What's new for Microsoft Teams?"
-    },
-    {
-      "title": "Copilot",
-      "text": "What Message Center updates mention Copilot?"
+      "text": "What's new for Teams?"
     }
   ],
   "actions": [
     {
-      "id": "tenantRainCeAction",
+      "id": "truffleAction",
       "file": "ai-plugin.json"
     }
   ]
