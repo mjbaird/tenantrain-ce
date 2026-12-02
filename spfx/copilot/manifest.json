@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.29",
+  "version": "0.1.0",
+  "id": "68e90e58-16f4-4be4-818b-6e6dc4bd4b64",
+  "developer": {
+    "name": "TenantRain",
+    "websiteUrl": "https://github.com/mjbaird/tenantrain-ce",
+    "privacyUrl": "https://github.com/mjbaird/tenantrain-ce#privacy",
+    "termsOfUseUrl": "https://github.com/mjbaird/tenantrain-ce/blob/main/LICENSE"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "TenantRain CE",
+    "full": "TenantRain Community Edition"
+  },
+  "description": {
+    "short": "What's changing in Microsoft 365, from your Message Center.",
+    "full": "TenantRain Community Edition brings Microsoft 365 admin dashboards into Copilot. Evergreen shows your organization's Microsoft 365 Message Center: ask what's changing, what's retiring, or what needs action, and get an interactive dashboard you can filter, expand and share."
+  },
+  "accentColor": "#1A428A",
+  "copilotAgents": {
+    "declarativeAgents": [
+      {
+        "id": "tenantRainCeAgent",
+        "file": "declarativeAgent.json"
+      }
+    ]
+  },
+  "permissions": [
+    "identity"
+  ],
+  "validDomains": []
+}

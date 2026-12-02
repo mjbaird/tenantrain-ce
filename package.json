@@ -1,0 +1,14 @@
+{
+  "name": "tenantrain-ce",
+  "private": true,
+  "description": "TenantRain Community Edition \u2014 repo tooling (data contract checks and sample data). The SPFx solution has its own package.json under spfx/.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "sample": "node tools/build-sample.mjs",
+    "check": "node tools/check-data.mjs samples/evergreen.sample.json --sample",
+    "test": "node --test tools/test/*.test.mjs"
+  }
+}

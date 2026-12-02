@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------
+# Tenant data guard — this repo will be made public, and making a
+# repo public exposes its FULL history. Never commit real tenant
+# output, configs, credentials, or certificates.
+# ---------------------------------------------------------------
+evergreen.json
+!samples/evergreen.sample.json
+*.config
+*.local.json
+.env
+.env.*
+*.pfx
+*.cer
+*.pem
+*.key
+report-output/
+output/
+
+# ---- PowerShell ----
+*.ps1xml.bak
+
+# ---- SPFx / Node ----
+node_modules/
+spfx/dist/
+spfx/lib/
+spfx/lib-dts/
+spfx/lib-commonjs/
+spfx/lib-esm/
+spfx/jest-output/
+spfx/release/
+spfx/solution/
+spfx/temp/
+spfx/teams/*.zip
+spfx/.heft/
+*.sppkg
+*.scss.ts
+*.resx.ts
+coverage/
+logs/
+*.log
+npm-debug.log*
+
+# ---- Editors / OS ----
+.vs/
+.DS_Store
+Thumbs.db
+*.swp
+spfx/sharepoint/solution/
+spfx/teams/

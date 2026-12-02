@@ -1,0 +1,117 @@
+name: data contract
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: JS reference rules + sample
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests (tag rules, aggregates, invariants)
+        run: npm test
+      - name: Sample and Graph fixture are up to date with the builder
+        run: |
+          npm run sample
+          git diff --exit-code samples/evergreen.sample.json scripts/tests/fixtures/
+      - name: Sample passes contract + tenant-data guard
+        run: npm run check
+      - name: Sample passes the JSON Schema
+        run: npx --yes ajv-cli@5 validate --spec=draft2020 -s schema/evergreen.schema.json -d samples/evergreen.sample.json
+
+  powershell:
+    name: Publish-Evergreen.ps1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tool versions
+        shell: pwsh
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          Get-Module -ListAvailable Pester, PSScriptAnalyzer | Select-Object Name, Version | Format-Table | Out-String
+      - name: Install Pester 5 and PSScriptAnalyzer if missing
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          if (-not (Get-Module -ListAvailable Pester | Where-Object Version -ge '5.5.0')) { Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force }
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Scope CurrentUser -Force }
+      - name: PSScriptAnalyzer (any finding fails the build)
+        shell: pwsh
+        run: |
+          $r = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error, Warning
+          $r | Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize -Wrap | Out-String -Width 200
+          if ($r) { throw "PSScriptAnalyzer reported $(@($r).Count) finding(s). Fix them, or suppress with a justification." }
+      - name: Pester
+        shell: pwsh
+        run: |
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'scripts/tests'
+          $c.Run.Exit = $true
+          $c.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $c
+      - name: Golden - PowerShell output equals the JS-built sample
+        shell: pwsh
+        run: |
+          ./scripts/tests/Export-GoldenFromGraph.ps1 -OutFile "$env:RUNNER_TEMP/ps-golden.json"
+          node tools/test/compare-golden.mjs "$env:RUNNER_TEMP/ps-golden.json"
+      - name: Offline demo run passes the contract checker
+        shell: pwsh
+        run: |
+          ./scripts/Publish-Evergreen.ps1 -UseSampleData -OutFile "$env:RUNNER_TEMP/evergreen.json" | Format-List
+          node tools/check-data.mjs "$env:RUNNER_TEMP/evergreen.json" --sample
+
+  spfx:
+    name: SPFx solution
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spfx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: spfx/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Build (lint + typecheck + unit tests + bundle + package)
+        run: npm run build
+      - name: Bundled sample matches samples/evergreen.sample.json
+        run: git diff --exit-code src/evergreen/evergreen.sample.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tenantrain-ce-sppkg
+          path: spfx/sharepoint/solution/tenantrain-ce.sppkg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tenantrain-ce-copilot-agent
+          path: spfx/teams/tenantrain-ce.zip
+          if-no-files-found: error
+
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # the action lists a pull request's commits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+          GITLEAKS_ENABLE_SUMMARY: true
