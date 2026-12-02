@@ -1,6 +1,6 @@
 {
   "name": "tenantrain-ce",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "TenantRain Community Edition \u2014 SPFx web parts and Copilot components (Evergreen; Pulse to come)",
   "license": "MIT",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "sync-sample": "node ./scripts/sync-sample.mjs",
-    "build": "npm run sync-sample && heft test --clean --production && heft package-solution --production",
+    "build": "npm run sync-sample && node ./scripts/clean-agent-packages.mjs && heft test --clean --production && heft package-solution --production && node ./scripts/check-package.mjs",
     "clean": "heft clean",
     "eject-webpack": "heft eject-webpack",
     "start": "npm run sync-sample && heft start --clean",
