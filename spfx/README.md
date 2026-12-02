@@ -75,6 +75,15 @@ npm ci
 npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solution/tenantrain-ce.sppkg + teams/truffle.zip
 ```
 
+The build first removes old agent packages from `teams/`: the `.sppkg` embeds every zip in that folder, so packages from
+earlier builds (for example, under an old agent name) would ride along. It finishes with `scripts/check-package.mjs`,
+which fails the build unless the `.sppkg` holds exactly one agent package named after the agent in
+`config/copilot-agent.json`.
+
+**Updating the agent:** when you change its name, instructions or conversation starters, raise `version` in
+`copilot/manifest.json` (and the solution version in `config/package-solution.json`). Then upload the new `.sppkg` and
+use **Add to Teams** again, so SharePoint republishes the agent as an update.
+
 1. Upload `sharepoint/solution/tenantrain-ce.sppkg` to your tenant app catalog and choose **Enable this app and add it to all sites** (the package uses `skipFeatureDeployment`).
 2. On the Evergreen site, create a page. Either:
    - **Full page app:** New ▸ *App* ▸ **Evergreen — Message Center**.

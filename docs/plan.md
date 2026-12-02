@@ -19,7 +19,7 @@ agent. **Evergreen** is its first dashboard; Pulse and a home page come later.
 |---|---|
 | Site | `/sites/TenantRainCE` (title "TenantRain CE"); Evergreen page `SitePages/evergreen.aspx` |
 | SPFx package | `tenantrain-ce.sppkg`; web parts in the toolbox group "TenantRain CE" |
-| Copilot agent | **Truffle** — "Truffle by TenantRain" (**T**enant**R**ain **U**pdates, **F**eatures, **F**aults, **L**ifecycle & **E**vents): what's changing (Evergreen) and, with Pulse, what's wrong (service health). `teams/truffle.zip`; Evergreen's tool is `ShowEvergreenMessages` |
+| Copilot agent | **Truffle** — "Truffle by TenantRain" (**T**enant**R**ain **U**pdates, **F**eatures, **F**ixes & **L**ifecycle **E**xpert): what's changing (Evergreen) and, with Pulse, what's wrong (service health). `teams/truffle.zip`; Evergreen's tool is `ShowEvergreenMessages` |
 | Repo | `tenantrain-ce` (renamed from `tr-evergreen-community`; one repo for all TenantRain community editions; starts **private**, made public later — MIT, no tenant data ever committed) |
 | PnP sample folder | `react-copilot-evergreen-message-center` |
 | Script | `Publish-Evergreen.ps1` (one script per dashboard) |
