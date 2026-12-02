@@ -10,6 +10,8 @@ package and one Copilot agent.
 | **Pulse**: Microsoft 365 service health | Planned |
 | Home page | Planned |
 
+<img src="docs/images/truffle.png" alt="Truffle, the TenantRain hound" width="160" align="right">
+
 In Microsoft 365 Copilot they all come together in **Truffle**, TenantRain's Microsoft 365 hound: *"Truffle digs up what's changing,
 and what's broken, in Microsoft 365."*
 
