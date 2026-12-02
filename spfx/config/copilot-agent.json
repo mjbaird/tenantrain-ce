@@ -3,10 +3,10 @@
   "agents": [
     {
       "name": {
-        "default": "TenantRain CE"
+        "default": "Truffle"
       },
       "description": {
-        "default": "Microsoft 365 admin insights from TenantRain CE: Message Center changes (Evergreen)."
+        "default": "Truffle, TenantRain's Microsoft 365 hound: what's changing (Message Center) and, with Pulse, what's wrong (service health)."
       },
       "components": [
         "bc1ac88b-e774-460b-9085-bdfd32f114ee"

@@ -33,7 +33,9 @@ The file is read with the signed-in user's permissions, so a user who can't read
 
 ## Copilot
 
-The **TenantRain CE** agent has one tool so far, `ShowEvergreenMessages`, rendered by the Copilot component. The agent itself is a
+The **Truffle** agent ("Truffle by TenantRain") has one tool so far, `ShowEvergreenMessages`. Truffle digs up what's
+changing in Microsoft 365 (Evergreen) and, once Pulse is built, what's wrong (service health). Until then its instructions
+say that service health isn't set up yet, rather than guessing. The tool is rendered by the Copilot component. The agent itself is a
 declarative agent defined in `copilot/`, with its instructions in `copilot/instruction.txt`. Copilot fills in the
 tool's arguments from the prompt:
 
@@ -70,7 +72,7 @@ falls back to the sample with a notice, so the host never waits on the component
 ```bash
 cd spfx
 npm ci
-npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solution/tenantrain-ce.sppkg + teams/tenantrain-ce.zip
+npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solution/tenantrain-ce.sppkg + teams/truffle.zip
 ```
 
 1. Upload `sharepoint/solution/tenantrain-ce.sppkg` to your tenant app catalog and choose **Enable this app and add it to all sites** (the package uses `skipFeatureDeployment`).
@@ -79,11 +81,11 @@ npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solutio
    - **Normal page:** add the web part from the *TenantRain CE* group, ideally in a full-width section.
 
 3. **Copilot:** in the app catalog, select the TenantRain CE app and use **Add to Teams**.
-   - This syncs the TenantRain CE agent to your tenant's agent catalog.
+   - This syncs the **Truffle** agent to your tenant's agent catalog.
    - It also fills in the tenant's SharePoint MCP endpoint, which is the `{{TENANT_MCP_URL}}` placeholder in
-     `teams/tenantrain-ce.zip`.
+     `teams/truffle.zip`.
    - Then make the agent available to users under your Copilot agent policies.
-   - `teams/tenantrain-ce.zip` is only for the manual-packaging route Microsoft documents for special cases.
+   - `teams/truffle.zip` is only for the manual-packaging route Microsoft documents for special cases.
 
    > Copilot components are generally available with SPFx 1.24 (October 2026). These steps follow Microsoft's SPFx 1.24
    > documentation but **haven't been run against a tenant from this repo yet**. Confirm them on your first

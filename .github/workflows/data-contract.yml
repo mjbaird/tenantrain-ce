@@ -96,8 +96,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: tenantrain-ce-copilot-agent
-          path: spfx/teams/tenantrain-ce.zip
+          name: truffle-copilot-agent
+          path: spfx/teams/truffle.zip
           if-no-files-found: error
 
   secrets:

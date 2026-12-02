@@ -14,18 +14,18 @@
     "outline": "outline.png"
   },
   "name": {
-    "short": "TenantRain CE",
-    "full": "TenantRain Community Edition"
+    "short": "Truffle",
+    "full": "Truffle by TenantRain"
   },
   "description": {
-    "short": "What's changing in Microsoft 365, from your Message Center.",
-    "full": "TenantRain Community Edition brings Microsoft 365 admin dashboards into Copilot. Evergreen shows your organization's Microsoft 365 Message Center: ask what's changing, what's retiring, or what needs action, and get an interactive dashboard you can filter, expand and share."
+    "short": "What's changing in Microsoft 365, dug up for you.",
+    "full": "Truffle digs up what's changing in Microsoft 365 for your organization: Message Center updates, new features, retirements and the actions admins need to take. Ask about a service, a deadline or a message, get an interactive dashboard you can filter, expand and share, and ask Truffle to explain any message. Part of TenantRain Community Edition."
   },
   "accentColor": "#1A428A",
   "copilotAgents": {
     "declarativeAgents": [
       {
-        "id": "tenantRainCeAgent",
+        "id": "truffleAgent",
         "file": "declarativeAgent.json"
       }
     ]
