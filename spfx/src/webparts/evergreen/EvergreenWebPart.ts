@@ -76,7 +76,7 @@ export default class EvergreenWebPart extends BaseClientSideWebPart<IEvergreenWe
             PropertyPaneTextField('dataUrl', {
               label: strings.DataUrlFieldLabel,
               description: strings.DataUrlFieldDescription,
-              placeholder: '/sites/TenantRainCE/Evergreen/evergreen.json'
+              placeholder: '/sites/TenantRainCE/SitePages/evergreen.json'
             })
           ]
         }, {

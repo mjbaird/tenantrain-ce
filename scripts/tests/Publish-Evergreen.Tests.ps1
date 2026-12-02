@@ -182,7 +182,7 @@ Describe 'Move-EvergreenSampleDate' {
 Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
     BeforeAll {
         $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
-        $SyncArgs = @{ SiteUrl = $Site; LibraryName = 'Evergreen'; FileName = 'evergreen.json'; DaysBack = 90; NowUtc = $SampleNow }
+        $SyncArgs = @{ SiteUrl = $Site; LibraryName = 'SitePages'; FileName = 'evergreen.json'; DaysBack = 90; NowUtc = $SampleNow }
         $Stored = ConvertTo-StoredDocument (New-TestDocument $Graph)
     }
     BeforeEach {
@@ -191,6 +191,30 @@ Describe 'Sync-Evergreen (Graph and SharePoint mocked)' {
         Mock Get-EvergreenMessageList { $Graph }
         Mock Get-EvergreenOneMessage { $GraphById[$Id] }
         Mock Write-EvergreenFile { $true }
+        Mock Publish-EvergreenFile { 'Published' }
+    }
+
+    It 'publishes after every write, so site readers see it' {
+        Mock Read-EvergreenFile { [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null; NeedsPublish = $false } }
+        $r = Sync-Evergreen @SyncArgs
+        $r.Publication | Should -Be 'Published'
+        Should -Invoke Publish-EvergreenFile -Times 1 -Exactly -ParameterFilter { $LibraryName -eq 'SitePages' -and $FileName -eq 'evergreen.json' }
+    }
+
+    It 'publishes a draft left by an earlier run even when nothing changed' {
+        Mock Read-EvergreenFile { [pscustomobject]@{ Exists = $true; ETag = '"e1"'; Document = $Stored; NeedsPublish = $true } }
+        $r = Sync-Evergreen @SyncArgs
+        $r.Status | Should -Be 'Unchanged'
+        $r.Publication | Should -Be 'Published'
+        Should -Invoke Write-EvergreenFile -Times 0 -Exactly
+        Should -Invoke Publish-EvergreenFile -Times 1 -Exactly
+    }
+
+    It 'leaves an already published file alone when nothing changed' {
+        Mock Read-EvergreenFile { [pscustomobject]@{ Exists = $true; ETag = '"e1"'; Document = $Stored; NeedsPublish = $false } }
+        $r = Sync-Evergreen @SyncArgs
+        $r.Publication | Should -Be 'NotNeeded'
+        Should -Invoke Publish-EvergreenFile -Times 0 -Exactly
     }
 
     It 'creates the file with a full pull when it does not exist' {
@@ -408,5 +432,74 @@ Describe 'Get-EvergreenGraphCollection (Message Center paging)' {
         Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter {
             $Uri -match '\$select=id,lastModifiedDateTime,services&\$top=999&\$skip=0$'
         }
+    }
+}
+
+
+Describe 'Publishing the data file (Site Pages drafts)' {
+    BeforeAll {
+        function Get-PnPFile { param($Url, [switch]$AsFileObject) }
+        function Invoke-PnPQuery { }
+        $PubArgs = @{ DriveId = 'drive-1'; FileName = 'evergreen.json'; SiteUrl = 'https://contoso.sharepoint.com/sites/TenantRainCE'; LibraryName = 'SitePages' }
+        function New-Item([string]$Version, [string]$Level = 'published') {
+            [pscustomobject]@{ id = 'item-1'; publication = [pscustomobject]@{ level = $Level; versionId = $Version } }
+        }
+        # Graph stand-in: the item's version lives in $script:Version; checkout/check-in publish it
+        # unless $script:GraphPublishes is false.
+        function Use-FakeGraph {
+            Mock Invoke-EvergreenGraph {
+                if ($Method -eq 'POST' -and $Uri -match ':/checkin$') {
+                    if ($script:GraphPublishes) { $script:Version = "$([int]($script:Version -split '\.')[0] + 1).0" }
+                    return [pscustomobject]@{ StatusCode = 200; Text = '{}' }
+                }
+                if ($Method -eq 'POST') { return [pscustomobject]@{ StatusCode = 200; Text = '{}' } }
+                [pscustomobject]@{ StatusCode = 200; Text = (New-Item $script:Version | ConvertTo-Json -Depth 4) }
+            }
+        }
+    }
+    BeforeEach { $script:GraphPublishes = $true }
+
+    It 'recognises drafts and published versions' {
+        Test-EvergreenNeedsPublish (New-Item '1.0') | Should -BeFalse
+        Test-EvergreenNeedsPublish (New-Item '3.0') | Should -BeFalse
+        Test-EvergreenNeedsPublish (New-Item '0.1') | Should -BeTrue
+        Test-EvergreenNeedsPublish (New-Item '2.3') | Should -BeTrue
+        Test-EvergreenNeedsPublish (New-Item '2.0' 'checkout') | Should -BeTrue
+        Test-EvergreenNeedsPublish ([pscustomobject]@{ id = 'x' }) | Should -BeFalse   # library without versioning
+    }
+
+    It 'does nothing when the file is already a published major version' {
+        $script:Version = '4.0'; Use-FakeGraph
+        Publish-EvergreenFile @PubArgs | Should -Be 'NotNeeded'
+        Should -Invoke Invoke-EvergreenGraph -Times 0 -Exactly -ParameterFilter { $Method -eq 'POST' }
+    }
+
+    It 'publishes a draft through Graph: check out, then check in as published' {
+        $script:Version = '0.1'; Use-FakeGraph
+        Publish-EvergreenFile @PubArgs | Should -Be 'Published'
+        Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter { $Method -eq 'POST' -and $Uri -match ':/checkout$' }
+        Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'POST' -and $Uri -match ':/checkin$' -and $Body -match '"checkInAs":"published"' }
+    }
+
+    It "falls back to PnP's File.Publish (the dashboard's method) when Graph leaves a draft" {
+        $script:Version = '1.1'; $script:GraphPublishes = $false; Use-FakeGraph
+        Mock Get-PnPFile {
+            $f = [pscustomobject]@{}
+            $f | Add-Member -MemberType ScriptMethod -Name Publish -Value { param($c) $script:Version = '2.0' }
+            $f
+        }
+        Mock Invoke-PnPQuery { }
+        Publish-EvergreenFile @PubArgs | Should -Be 'Published'
+        Should -Invoke Get-PnPFile -Times 1 -Exactly -ParameterFilter { $Url -eq '/sites/TenantRainCE/SitePages/evergreen.json' }
+    }
+
+    It 'reports a draft and warns when nothing can publish it' {
+        $script:Version = '1.1'; $script:GraphPublishes = $false; Use-FakeGraph
+        Mock Get-PnPFile { throw 'Access denied' }
+        $out = Publish-EvergreenFile @PubArgs 3>&1
+        ($out | Where-Object { $_ -is [string] }) | Should -Be 'Draft'
+        ($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object Message) -join ' ' |
+            Should -Match 'still a draft \(Access denied\)'
     }
 }

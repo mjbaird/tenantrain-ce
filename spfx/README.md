@@ -26,7 +26,7 @@ No SharePoint lists. Preferences (theme, grouping, sort, rail state, seen messag
 The web part looks for `evergreen.json` (written by [`Publish-Evergreen.ps1`](../scripts/)) in this order:
 
 1. **Data file URL** in the web part settings, if set. It can be a full URL, a server-relative URL (`/sites/...`) or a path relative to the current site.
-2. **`/sites/TenantRainCE/Evergreen/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
+2. **`/sites/TenantRainCE/SitePages/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
 3. **The bundled sample**, with a notice explaining what to do.
 
 The file is read with the signed-in user's permissions, so a user who can't read the Evergreen site sees the sample plus the notice.
