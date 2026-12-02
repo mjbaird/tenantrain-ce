@@ -78,11 +78,14 @@ npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solutio
 The build first removes old agent packages from `teams/`: the `.sppkg` embeds every zip in that folder, so packages from
 earlier builds (for example, under an old agent name) would ride along. It finishes with `scripts/check-package.mjs`,
 which fails the build unless the `.sppkg` holds exactly one agent package named after the agent in
-`config/copilot-agent.json`.
+`config/copilot-agent.json`, with a version matching the solution's (see below).
 
-**Updating the agent:** when you change its name, instructions or conversation starters, raise `version` in
-`copilot/manifest.json` (and the solution version in `config/package-solution.json`). Then upload the new `.sppkg` and
-use **Add to Teams** again, so SharePoint republishes the agent as an update.
+**Releasing a new package:** the agent's version moves in lockstep with the solution. Raise the third part of the
+solution version in `config/package-solution.json` (both places, keeping the fourth part at 0), then set `version` in
+`copilot/manifest.json` to the same first three parts: solution `0.2.4.0` → agent `0.2.4`. `check-package.mjs` fails the
+build if they don't match. This matters even when the agent didn't change: **Sync to Teams** refuses an agent version
+Teams already has, and the whole sync fails. Then upload the new `.sppkg` and use **Sync to Teams** again, so SharePoint
+republishes the agent as an update.
 
 1. Upload `sharepoint/solution/tenantrain-ce.sppkg` to your tenant app catalog and choose **Enable this app and add it to all sites** (the package uses `skipFeatureDeployment`).
 2. On the Evergreen site, create a page. Either:
