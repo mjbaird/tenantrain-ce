@@ -19,7 +19,7 @@ agent. **Evergreen** is its first dashboard; Pulse and a home page come later.
 |---|---|
 | Site | `/sites/TenantRainCE` (title "TenantRain CE"); Evergreen page `SitePages/evergreen.aspx` |
 | SPFx package | `tenantrain-ce.sppkg`; web parts in the toolbox group "TenantRain CE" |
-| Copilot agent | "TenantRain CE" (`teams/tenantrain-ce.zip`); Evergreen's tool is `ShowEvergreenMessages` |
+| Copilot agent | **Truffle** — "Truffle by TenantRain" (**T**enant**R**ain **U**pdates, **F**eatures, **F**ixes & **L**ifecycle **E**xpert): what's changing (Evergreen) and, with Pulse, what's wrong (service health). `teams/truffle.zip`; Evergreen's tool is `ShowEvergreenMessages` |
 | Repo | `tenantrain-ce` (renamed from `tr-evergreen-community`; one repo for all TenantRain community editions; starts **private**, made public later — MIT, no tenant data ever committed) |
 | PnP sample folder | `react-copilot-evergreen-message-center` |
 | Script | `Publish-Evergreen.ps1` (one script per dashboard) |
@@ -44,7 +44,7 @@ Goal: **no tenant-wide settings** in the default path, and **no recompiling or p
 - One site for all TenantRain community editions: **`/sites/TenantRainCE`**. Each product gets its own library and
   page (Evergreen now; Pulse and a home page later).
 - The data file lives at a fixed **server-relative** path:
-  `/sites/TenantRainCE/Evergreen/evergreen.json`.
+  `/sites/TenantRainCE/SitePages/evergreen.json`.
 - The dashboard page is `/sites/TenantRainCE/SitePages/evergreen.aspx`. Shared links from the web part and Copilot
   open it.
 - The tenant origin is resolved at runtime, so the package never contains `contoso.sharepoint.com`:
@@ -57,7 +57,7 @@ Goal: **no tenant-wide settings** in the default path, and **no recompiling or p
 **Lookup order (web part and Copilot component):**
 
 1. Explicit `dataUrl` — web part property pane, or a Copilot tool argument.
-2. Convention path `/sites/TenantRainCE/Evergreen/evergreen.json`.
+2. Convention path `/sites/TenantRainCE/SitePages/evergreen.json`.
 3. Bundled sample data + a "Not configured — run `Publish-Evergreen.ps1 -Install`" banner.
 
 **Optional, documented only:** for people who relocate the data _and_ want Copilot to find it,
@@ -94,7 +94,8 @@ tenant run still to do. Deviations from the original plan are noted inline.
 
 **`-Install`** (interactive, SharePoint admin; idempotent — reuses anything that exists):
 1. Create `/sites/TenantRainCE` communication site (`New-PnPSite`); `-SiteUrl` overrides.
-2. Create the `Evergreen` library with a low major-version limit.
+2. ~~Create the `Evergreen` library with a low major-version limit.~~ Changed: the data file lives in **Site Pages**, which
+   every site has. Each write is published as a major version so readers see it; see `docs/publish-evergreen.md`.
 3. Grant read to the chosen audience via `-Readers` (**default: nobody** — Message Center is
    admin-only by default, so widening it is a deliberate choice; `-Readers Everyone` for all
    internal users) — see "Message Center visibility" below.
@@ -120,7 +121,8 @@ tenant run still to do. Deviations from the original plan are noted inline.
 
 **Auth:** interactive, certificate (app-only), or **managed identity** (Azure Automation,
 PowerShell 7.4 + PnP.PowerShell). Permissions: Graph `ServiceMessage.Read.All` (application) +
-`Sites.Selected`. Users must register their own Entra app (the shared PnP multi-tenant app is
+SharePoint `Sites.Selected`. The data file goes through SharePoint REST, because Graph doesn't expose Site Pages
+(found on the first live install). Users must register their own Entra app (the shared PnP multi-tenant app is
 retired) — provide a one-liner and least-privilege docs.
 
 ### Phase 3 — Full-screen SPFx web part ✅

@@ -26,14 +26,16 @@ No SharePoint lists. Preferences (theme, grouping, sort, rail state, seen messag
 The web part looks for `evergreen.json` (written by [`Publish-Evergreen.ps1`](../scripts/)) in this order:
 
 1. **Data file URL** in the web part settings, if set. It can be a full URL, a server-relative URL (`/sites/...`) or a path relative to the current site.
-2. **`/sites/TenantRainCE/Evergreen/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
+2. **`/sites/TenantRainCE/SitePages/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
 3. **The bundled sample**, with a notice explaining what to do.
 
 The file is read with the signed-in user's permissions, so a user who can't read the Evergreen site sees the sample plus the notice.
 
 ## Copilot
 
-The **TenantRain CE** agent has one tool so far, `ShowEvergreenMessages`, rendered by the Copilot component. The agent itself is a
+The **Truffle** agent ("Truffle by TenantRain") has one tool so far, `ShowEvergreenMessages`. Truffle digs up what's
+changing in Microsoft 365 (Evergreen) and, once Pulse is built, what's wrong (service health). Until then its instructions
+say that service health isn't set up yet, rather than guessing. The tool is rendered by the Copilot component. The agent itself is a
 declarative agent defined in `copilot/`, with its instructions in `copilot/instruction.txt`. Copilot fills in the
 tool's arguments from the prompt:
 
@@ -70,8 +72,20 @@ falls back to the sample with a notice, so the host never waits on the component
 ```bash
 cd spfx
 npm ci
-npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solution/tenantrain-ce.sppkg + teams/tenantrain-ce.zip
+npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solution/tenantrain-ce.sppkg + teams/truffle.zip
 ```
+
+The build first removes old agent packages from `teams/`: the `.sppkg` embeds every zip in that folder, so packages from
+earlier builds (for example, under an old agent name) would ride along. It finishes with `scripts/check-package.mjs`,
+which fails the build unless the `.sppkg` holds exactly one agent package named after the agent in
+`config/copilot-agent.json`, with a version matching the solution's (see below).
+
+**Releasing a new package:** the agent's version moves in lockstep with the solution. Raise the third part of the
+solution version in `config/package-solution.json` (both places, keeping the fourth part at 0), then set `version` in
+`copilot/manifest.json` to the same first three parts: solution `0.2.4.0` → agent `0.2.4`. `check-package.mjs` fails the
+build if they don't match. This matters even when the agent didn't change: **Sync to Teams** refuses an agent version
+Teams already has, and the whole sync fails. Then upload the new `.sppkg` and use **Sync to Teams** again, so SharePoint
+republishes the agent as an update.
 
 1. Upload `sharepoint/solution/tenantrain-ce.sppkg` to your tenant app catalog and choose **Enable this app and add it to all sites** (the package uses `skipFeatureDeployment`).
 2. On the Evergreen site, create a page. Either:
@@ -79,11 +93,11 @@ npm run build        # lint, typecheck, unit tests, bundle -> sharepoint/solutio
    - **Normal page:** add the web part from the *TenantRain CE* group, ideally in a full-width section.
 
 3. **Copilot:** in the app catalog, select the TenantRain CE app and use **Add to Teams**.
-   - This syncs the TenantRain CE agent to your tenant's agent catalog.
+   - This syncs the **Truffle** agent to your tenant's agent catalog.
    - It also fills in the tenant's SharePoint MCP endpoint, which is the `{{TENANT_MCP_URL}}` placeholder in
-     `teams/tenantrain-ce.zip`.
+     `teams/truffle.zip`.
    - Then make the agent available to users under your Copilot agent policies.
-   - `teams/tenantrain-ce.zip` is only for the manual-packaging route Microsoft documents for special cases.
+   - `teams/truffle.zip` is only for the manual-packaging route Microsoft documents for special cases.
 
    > Copilot components are generally available with SPFx 1.24 (October 2026). These steps follow Microsoft's SPFx 1.24
    > documentation but **haven't been run against a tenant from this repo yet**. Confirm them on your first

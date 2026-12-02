@@ -12,14 +12,14 @@
         Reads evergreen.json from the library into memory, asks Microsoft Graph which Message
         Center items changed, fetches only those, merges, and writes the file back - only if
         something changed, and only if nobody else wrote it in the meantime (If-Match on the eTag).
-        Nothing is written to local disk, so it runs anywhere: Azure Automation, a container,
+        The file lives in the site's Site Pages library; each write is published as a major version
+        so site readers see it at once. Nothing is written to local disk, so it runs anywhere: Azure Automation, a container,
         a GitHub Actions runner, your laptop.
 
     -Install (run once, interactively, as a SharePoint admin):
         Creates the site (default /sites/TenantRainCE, shared by future TenantRain community editions),
-        the page SitePages/evergreen.aspx, the Evergreen library with a version
-        limit, optional read access, an optional Sites.Selected grant for the scheduled identity,
-        and the first evergreen.json.
+        the page SitePages/evergreen.aspx, optional read access, an optional Sites.Selected grant for
+        the scheduled identity, and the first SitePages/evergreen.json.
 
     See docs/publish-evergreen.md for app registration, permissions and scheduling.
 
@@ -29,7 +29,8 @@
 .PARAMETER SiteUrl
     Full site URL. Overrides the default https://<Tenant>.sharepoint.com/sites/TenantRainCE.
 .PARAMETER LibraryName
-    Document library that holds the data file. Default 'Evergreen'.
+    Library that holds the data file. Default 'SitePages' (Site Pages, which every site has).
+    A custom library that doesn't exist is created by -Install, with -MaxVersions major versions.
 .PARAMETER FileName
     Data file name. Default 'evergreen.json'.
 .PARAMETER DaysBack
@@ -51,6 +52,9 @@
     -Install only. Who can read the site: 'Everyone' (everyone except external users) and/or
     user or group login names / emails. Default: nobody added - Message Center is admin-only by
     default, so granting a wider audience is a deliberate choice.
+.PARAMETER MaxVersions
+    -Install only, for a custom -LibraryName it creates: version history cap. Default 10.
+    Site Pages' own versioning is never changed.
 .PARAMETER KeepSiteChrome
     -Install only. Leave the site header, navigation and footer as they are. By default the install
     makes room for the dashboard: minimal header, no site title, navigation or footer.
@@ -96,7 +100,7 @@
 param(
     [string]$Tenant,
     [string]$SiteUrl,
-    [string]$LibraryName = 'Evergreen',
+    [string]$LibraryName = 'SitePages',
     [string]$FileName = 'evergreen.json',
     [ValidateRange(1, 3650)][int]$DaysBack = 90,
     [string[]]$Services,
@@ -139,7 +143,8 @@ function Get-EvergreenVersion { '0.1.0' }
 function Get-EvergreenSchemaVersion { 1 }
 # Manifest id of the Evergreen web part (spfx/src/webparts/evergreen/EvergreenWebPart.manifest.json).
 function Get-EvergreenWebPartId { '16e9b84d-23e2-4670-abc9-73ef55a7d534' }
-$script:GetGraphToken = $null   # scriptblock set by Connect-Evergreen
+$script:GetGraphToken = $null        # scriptblocks set by Connect-Evergreen: Graph for Message Center,
+$script:GetSharePointToken = $null   # SharePoint REST for the data file
 
 function Get-EvergreenTabDefinition {
     @(
@@ -510,43 +515,126 @@ function Get-EvergreenOneMessage {
     Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "admin/serviceAnnouncement/messages/$([Uri]::EscapeDataString($Id))").Text
 }
 
-function Resolve-EvergreenDrive {
-    <# Site URL + library name -> Graph drive id. #>
-    param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName)
-    $u = [Uri]$SiteUrl
-    $site = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($u.Host):$($u.AbsolutePath.TrimEnd('/'))?`$select=id").Text
-    $drives = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($site.id)/drives?`$select=id,name,webUrl").Text
-    $drive = @($drives.value) | Where-Object {
-        $_.name -eq $LibraryName -or ([Uri]::UnescapeDataString($_.webUrl) -split '/')[-1] -eq $LibraryName
-    } | Select-Object -First 1
-    if (-not $drive) { throw "Library '$LibraryName' not found on $SiteUrl. Run with -Install first." }
-    $drive.id
+# =====================================================================================
+# The data file - read, conditional write and publish through SharePoint's REST API, with the
+# token from the PnP connection (the same API behind Add-PnPFile and File.Publish). Works for any
+# library, including Site Pages, which Microsoft Graph doesn't expose.
+# =====================================================================================
+
+function Invoke-EvergreenSharePoint {
+    <# One SharePoint REST call with the PnP connection's token. Retries throttling (429/503). #>
+    param(
+        [Parameter(Mandatory)][string]$Uri,
+        [string]$Method = 'GET',
+        $Body,
+        [string]$ContentType,
+        [hashtable]$Headers = @{},
+        [int[]]$AllowStatus = @()
+    )
+    if (-not $script:GetSharePointToken) { throw 'Not connected. Connect-Evergreen must run first.' }
+    for ($attempt = 1; ; $attempt++) {
+        $h = @{ Authorization = "Bearer $(& $script:GetSharePointToken)"; Accept = 'application/json;odata=nometadata' }
+        foreach ($k in $Headers.Keys) { $h[$k] = $Headers[$k] }
+        $params = @{ Uri = $Uri; Method = $Method; Headers = $h; SkipHttpErrorCheck = $true; UseBasicParsing = $true }
+        if ($PSBoundParameters.ContainsKey('Body')) { $params.Body = $Body }
+        if ($ContentType) { $params.ContentType = $ContentType }
+        $resp = Invoke-WebRequest @params
+        $code = [int]$resp.StatusCode
+        if ($code -in 429, 503 -and $attempt -lt 6) {
+            $wait = 5 * $attempt
+            if ($resp.Headers.ContainsKey('Retry-After')) { $wait = [int](@($resp.Headers['Retry-After'])[0]) }
+            Start-Sleep -Seconds ([Math]::Min($wait, 120))
+            continue
+        }
+        if ($code -ge 400 -and $code -notin $AllowStatus) {
+            $hint = if ($code -in 401, 403) { ' (the signed-in identity needs Write on this site; app-only sign-in also needs SharePoint''s Sites.Selected permission - see docs/publish-evergreen.md)' } else { '' }
+            throw "SharePoint $Method $Uri failed: HTTP $code$hint $($resp.Content)"
+        }
+        $text = if ($resp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
+        return [pscustomobject]@{ StatusCode = $code; Headers = $resp.Headers; Text = $text }
+    }
+}
+
+function Get-EvergreenFileLocation {
+    <# Where the data file lives: the site's REST root and server-relative folder and file paths. #>
+    param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName, [Parameter(Mandatory)][string]$FileName)
+    $site = $SiteUrl.TrimEnd('/')
+    $folder = ([Uri]$site).AbsolutePath.TrimEnd('/') + '/' + $LibraryName.Trim('/')
+    $enc = { param($path) [Uri]::EscapeDataString($path.Replace("'", "''")) }
+    [pscustomobject]@{
+        Api      = "$site/_api/web"
+        Folder   = $folder
+        File     = "$folder/$FileName"
+        FileApi  = "$site/_api/web/GetFileByServerRelativePath(decodedurl='$(& $enc "$folder/$FileName")')"
+        AddApi   = "$site/_api/web/GetFolderByServerRelativePath(decodedurl='$(& $enc $folder)')/Files/AddUsingPath(decodedurl='$(& $enc $FileName)',overwrite=true)"
+        Url      = "$site/$($LibraryName.Trim('/'))/$FileName"
+        FileName = $FileName
+    }
+}
+
+function Test-EvergreenNeedsPublish {
+    <# True when site readers can't see the latest content yet: SharePoint file Level 2 (draft
+       minor version) or 255 (checked out). Level 1 is published; libraries without minor
+       versions always report 1. #>
+    param($Level)
+    return ($null -ne $Level -and "$Level" -ne '' -and [int]$Level -ne 1)
 }
 
 function Read-EvergreenFile {
-    <# Returns Exists, ETag and Document. Metadata (eTag) is read BEFORE content, so any write
-       after this point changes the eTag and the conditional write fails safely. #>
-    param([Parameter(Mandatory)][string]$DriveId, [Parameter(Mandatory)][string]$FileName)
-    $path = "drives/$DriveId/root:/$([Uri]::EscapeDataString($FileName))"
-    $meta = Invoke-EvergreenGraph -Uri "$path`?`$select=id,eTag" -AllowStatus 404
-    if ($meta.StatusCode -eq 404) { return [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null } }
-    $etag = (Read-EvergreenJsonText $meta.Text).eTag
-    $content = Invoke-EvergreenGraph -Uri "$path`:/content"
+    <# Returns Exists, ETag, NeedsPublish and Document. The ETag is read BEFORE the content, so a
+       write by anyone after this point changes it and the conditional write fails safely. #>
+    param([Parameter(Mandatory)]$Location)
+    $meta = Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)?`$select=ETag,Level" -AllowStatus 404
+    if ($meta.StatusCode -eq 404) { return [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null; NeedsPublish = $false } }
+    $info = Read-EvergreenJsonText $meta.Text
+    $content = Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)/`$value"
     $doc = $null
-    try { $doc = Read-EvergreenJsonText $content.Text } catch { Write-Warning "Existing $FileName is not valid JSON; it will be rebuilt." }
-    [pscustomobject]@{ Exists = $true; ETag = $etag; Document = $doc }
+    try { $doc = Read-EvergreenJsonText $content.Text } catch { Write-Warning "Existing $($Location.FileName) is not valid JSON; it will be rebuilt." }
+    [pscustomobject]@{ Exists = $true; ETag = $info.ETag; Document = $doc; NeedsPublish = (Test-EvergreenNeedsPublish $info.Level) }
 }
 
 function Write-EvergreenFile {
-    <# PUTs the JSON. With -ETag the write only succeeds if the file is unchanged (412 otherwise).
+    <# Writes the JSON. With -ETag it replaces the file only if it is unchanged since it was read
+       (IF-MATCH; HTTP 412 otherwise). Without -ETag it creates or overwrites the file.
        Returns $true on success, $false on a 412 conflict. #>
-    param([Parameter(Mandatory)][string]$DriveId, [Parameter(Mandatory)][string]$FileName,
-          [Parameter(Mandatory)][string]$Json, [string]$ETag)
-    $headers = @{}
-    if ($ETag) { $headers['If-Match'] = $ETag }
-    $resp = Invoke-EvergreenGraph -Method PUT -Uri "drives/$DriveId/root:/$([Uri]::EscapeDataString($FileName)):/content" `
-        -Body ([Text.Encoding]::UTF8.GetBytes($Json)) -ContentType 'application/json' -Headers $headers -AllowStatus 412
-    return $resp.StatusCode -ne 412
+    param([Parameter(Mandatory)]$Location, [Parameter(Mandatory)][string]$Json, [string]$ETag)
+    $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
+    if ($ETag) {
+        $resp = Invoke-EvergreenSharePoint -Method POST -Uri "$($Location.FileApi)/`$value" -Body $bytes `
+            -ContentType 'application/octet-stream' -Headers @{ 'X-HTTP-Method' = 'PUT'; 'IF-MATCH' = $ETag } -AllowStatus 412
+        return $resp.StatusCode -ne 412
+    }
+    [void](Invoke-EvergreenSharePoint -Method POST -Uri $Location.AddApi -Body $bytes -ContentType 'application/octet-stream')
+    return $true
+}
+
+function Publish-EvergreenFile {
+    <# Makes the data file visible to site readers. Site Pages keeps draft (minor) versions, so a
+       written file stays an unpublished draft until it is published as a major version - the
+       step the TenantRain dashboard does after Add-PnPFile. Checks the result by reading the
+       file's level back. Returns NotNeeded, Published or Draft; Draft also writes a warning. #>
+    param([Parameter(Mandatory)]$Location)
+    $level = { (Read-EvergreenJsonText (Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)?`$select=Level").Text).Level }
+    $now = & $level
+    if (-not (Test-EvergreenNeedsPublish $now)) { return 'NotNeeded' }
+
+    $comment = [Uri]::EscapeDataString("Published by Publish-Evergreen.ps1 $(Get-EvergreenVersion)".Replace("'", "''"))
+    $why = 'it stayed a draft'
+    try {
+        if ([int]$now -eq 255) {   # checked out (libraries that require check-out): major check-in
+            [void](Invoke-EvergreenSharePoint -Method POST -Uri "$($Location.FileApi)/CheckIn(comment='$comment',checkintype=1)")
+        }
+        if (Test-EvergreenNeedsPublish (& $level)) {
+            [void](Invoke-EvergreenSharePoint -Method POST -Uri "$($Location.FileApi)/Publish(comment='$comment')")
+        }
+        if (-not (Test-EvergreenNeedsPublish (& $level))) { return 'Published' }
+    } catch {
+        $why = $_.Exception.Message
+    }
+    Write-Warning ("$($Location.FileName) was written but is still a draft ($why). Site readers - the dashboard and Truffle - see " +
+        "the previous published version until it is published. Publish it in the library, or see docs/publish-evergreen.md " +
+        "(Publishing the data file).")
+    return 'Draft'
 }
 
 # =====================================================================================
@@ -604,22 +692,25 @@ function Sync-Evergreen {
           [Parameter(Mandatory)][string]$FileName, [int]$DaysBack, [string[]]$Wanted, [switch]$Full,
           [int]$MaxWriteAttempts = 3,   # retries when someone else wrote the file (HTTP 412)
           [DateTime]$NowUtc = [DateTime]::UtcNow)
-    $driveId = Resolve-EvergreenDrive -SiteUrl $SiteUrl -LibraryName $LibraryName
-    $location = "$($SiteUrl.TrimEnd('/'))/$LibraryName/$FileName"
+    $where = Get-EvergreenFileLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+    $location = $where.Url
 
     for ($attempt = 1; $attempt -le $MaxWriteAttempts; $attempt++) {
-        $file = Read-EvergreenFile -DriveId $driveId -FileName $FileName
+        $file = Read-EvergreenFile -Location $where
         $full = $Full -or -not $file.Exists -or -not $file.Document -or $file.Document.schemaVersion -ne (Get-EvergreenSchemaVersion)
         $r = Get-EvergreenMergedDocument -ExistingDocument $file.Document -DaysBack $DaysBack -Wanted $Wanted -Full:$full -NowUtc $NowUtc
 
         $summary = [pscustomobject]@{
             Status = ''; Added = $r.Added; Updated = $r.Updated; Removed = $r.Removed
-            Total = $r.Document.meta.totalMessages; Location = $location
+            Total = $r.Document.meta.totalMessages; Location = $location; Publication = ''
         }
         if ($file.Exists -and $file.Document -and $r.Existing -and
             (Get-EvergreenContentHash $r.Document) -eq (Get-EvergreenContentHash $r.Existing) -and
             $file.Document.meta.daysBack -eq $DaysBack) {
             $summary.Status = 'Unchanged'
+            # A previous run may have written a draft it couldn't publish: finish the job.
+            $summary.Publication = if ($file.NeedsPublish -and $PSCmdlet.ShouldProcess($location, 'Publish evergreen.json')) {
+                Publish-EvergreenFile -Location $where } else { 'NotNeeded' }
             return $summary
         }
         if (-not $PSCmdlet.ShouldProcess($location, 'Write evergreen.json')) {
@@ -627,8 +718,9 @@ function Sync-Evergreen {
             return $summary
         }
         $etag = if ($file.Exists) { $file.ETag } else { $null }
-        if (Write-EvergreenFile -DriveId $driveId -FileName $FileName -Json (ConvertTo-EvergreenJson $r.Document) -ETag $etag) {
+        if (Write-EvergreenFile -Location $where -Json (ConvertTo-EvergreenJson $r.Document) -ETag $etag) {
             $summary.Status = if ($file.Exists) { 'Updated' } else { 'Created' }
+            $summary.Publication = Publish-EvergreenFile -Location $where
             return $summary
         }
         Write-Warning "$FileName changed while syncing (attempt $attempt of $MaxWriteAttempts); re-reading."
@@ -641,13 +733,15 @@ function Publish-EvergreenDocument {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)]$Document, [Parameter(Mandatory)][string]$SiteUrl,
           [Parameter(Mandatory)][string]$LibraryName, [Parameter(Mandatory)][string]$FileName)
-    $driveId = Resolve-EvergreenDrive -SiteUrl $SiteUrl -LibraryName $LibraryName
-    $location = "$($SiteUrl.TrimEnd('/'))/$LibraryName/$FileName"
+    $where = Get-EvergreenFileLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+    $location = $where.Url
+    $publication = ''
     if ($PSCmdlet.ShouldProcess($location, 'Write evergreen.json')) {
-        [void](Write-EvergreenFile -DriveId $driveId -FileName $FileName -Json (ConvertTo-EvergreenJson $Document))
+        [void](Write-EvergreenFile -Location $where -Json (ConvertTo-EvergreenJson $Document))
+        $publication = Publish-EvergreenFile -Location $where
     }
     [pscustomobject]@{ Status = 'Created'; Added = $Document.meta.totalMessages; Updated = 0; Removed = 0
-                       Total = $Document.meta.totalMessages; Location = $location }
+                       Total = $Document.meta.totalMessages; Location = $location; Publication = $publication }
 }
 
 # =====================================================================================
@@ -679,6 +773,7 @@ function Connect-Evergreen {
     }
     Connect-PnPOnline @p
     $script:GetGraphToken = { Get-PnPAccessToken -ResourceTypeName Graph }
+    $script:GetSharePointToken = { Get-PnPAccessToken -ResourceTypeName SharePoint }
 }
 
 function Install-Evergreen {
@@ -701,14 +796,15 @@ function Install-Evergreen {
     }
 
     Connect-Evergreen -Url $SiteUrl -Auth $Auth
+    # The data file lives in Site Pages by default, which every site has; its versioning also
+    # governs the site's pages, so it's left as SharePoint set it. Only a custom -LibraryName that
+    # doesn't exist yet is created, with its version history capped.
     if (-not (Get-PnPList -Identity $LibraryName -ErrorAction SilentlyContinue)) {
         if ($PSCmdlet.ShouldProcess($LibraryName, 'Create document library')) {
             New-PnPList -Title $LibraryName -Template DocumentLibrary -Url $LibraryName | Out-Null
-            Write-Host "Created library $LibraryName" -ForegroundColor Green
+            Set-PnPList -Identity $LibraryName -EnableVersioning $true -MajorVersions $MaxVersions | Out-Null
+            Write-Host "Created library $LibraryName (version history capped at $MaxVersions)" -ForegroundColor Green
         }
-    }
-    if ($PSCmdlet.ShouldProcess($LibraryName, "Limit version history to $MaxVersions major versions")) {
-        Set-PnPList -Identity $LibraryName -EnableVersioning $true -MajorVersions $MaxVersions | Out-Null
     }
 
     if ($Readers.Count -gt 0) {
@@ -742,16 +838,16 @@ function Set-EvergreenSiteChrome {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$SiteUrl)
     $settings = @(
-        @{ What = 'Minimal site header';  Params = @{ HeaderLayout = 'Minimal' };   Manual = 'Change the look > Header > Layout: Minimal' }
-        @{ What = 'Hide the site title';  Params = @{ HideTitleInHeader = $true };  Manual = 'Change the look > Header > Site title visibility: Off' }
-        @{ What = 'Hide site navigation'; Params = @{ QuickLaunchEnabled = $false }; Manual = 'Change the look > Navigation > Site navigation visibility: Off' }
-        @{ What = 'Hide the site footer'; Params = @{ FooterEnabled = $false };     Manual = 'Change the look > Footer > Enable: Off' }
+        @{ What = 'Minimal site header';  Command = 'Set-PnPWeb';    Params = @{ HeaderLayout = 'Minimal' };   Manual = 'Change the look > Header > Layout: Minimal' }
+        @{ What = 'Hide the site title';  Command = 'Set-PnPWeb';    Params = @{ HideTitleInHeader = $true };  Manual = 'Change the look > Header > Site title visibility: Off' }
+        @{ What = 'Hide site navigation'; Command = 'Set-PnPWeb';    Params = @{ QuickLaunchEnabled = $false }; Manual = 'Change the look > Navigation > Site navigation visibility: Off' }
+        @{ What = 'Hide the site footer'; Command = 'Set-PnPFooter'; Params = @{ Enabled = $false };           Manual = 'Change the look > Footer > Enable: Off' }
     )
     foreach ($s in $settings) {
         if (-not $PSCmdlet.ShouldProcess($SiteUrl, $s.What)) { continue }
         try {
             $p = $s.Params
-            Set-PnPWeb @p -ErrorAction Stop | Out-Null
+            & $s.Command @p -ErrorAction Stop | Out-Null
             Write-Host "$($s.What)" -ForegroundColor Green
         } catch {
             Write-Warning "Couldn't $($s.What.ToLower()) ($($_.Exception.Message)). In the site: Settings > $($s.Manual)."
@@ -778,13 +874,13 @@ function Install-EvergreenPage {
         $hasPart = @(Get-PnPPageComponent -Page $PageName -ErrorAction SilentlyContinue |
             Where-Object { [string]$_.WebPartId -eq $webPartId }).Count -gt 0
         if ($hasPart) {
-            Write-Host "Page ready: $pageUrl?env=WebView" -ForegroundColor DarkGray
+            Write-Host "Page ready: $($pageUrl)?env=WebView" -ForegroundColor DarkGray
             return
         }
         if ($PSCmdlet.ShouldProcess($pageUrl, 'Add the Evergreen web part and publish')) {
             Add-PnPPageWebPart -Page $PageName -Component $webPartId -ErrorAction Stop | Out-Null
             Set-PnPPage -Identity $PageName -Publish -ErrorAction Stop | Out-Null
-            Write-Host "Published $pageUrl with the Evergreen web part. Open it without SharePoint's bars: $pageUrl?env=WebView" -ForegroundColor Green
+            Write-Host "Published $pageUrl with the Evergreen web part. Open it without SharePoint's bars: $($pageUrl)?env=WebView" -ForegroundColor Green
         }
     } catch {
         Write-Warning "Couldn't finish $pageUrl ($($_.Exception.Message)). $hint"

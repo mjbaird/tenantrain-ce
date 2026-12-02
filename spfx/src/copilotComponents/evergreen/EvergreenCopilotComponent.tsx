@@ -14,7 +14,7 @@ const LOAD_TIMEOUT_MS = 15000;
 /**
  * Evergreen in Microsoft 365 Copilot. Inline it shows a summary card for the prompt's filters;
  * expanded to fullscreen it is the full Evergreen dashboard. Data: the same evergreen.json the
- * web part reads (/sites/TenantRainCE/Evergreen/evergreen.json on this tenant), with the
+ * web part reads (/sites/TenantRainCE/SitePages/evergreen.json on this tenant), with the
  * signed-in user's permissions.
  *
  * Init doesn't wait for the data: the card renders "Loading…" at once, so a slow or blocked

@@ -10,6 +10,11 @@ package and one Copilot agent.
 | **Pulse**: Microsoft 365 service health | Planned |
 | Home page | Planned |
 
+<img src="docs/images/truffle.png" alt="Truffle, the TenantRain hound" width="160" align="right">
+
+In Microsoft 365 Copilot they all come together in **Truffle**, TenantRain's Microsoft 365 hound: *"Truffle digs up what's changing,
+and what's broken, in Microsoft 365."*
+
 The rest of this README covers **Evergreen**.
 
 > **Status:** early development. The script, web part and Copilot component are built and tested locally, but not
@@ -34,7 +39,7 @@ All screenshots use the synthetic sample data.
 |---|---|
 | [`scripts/Publish-Evergreen.ps1`](scripts/) | Creates the Evergreen site and library, then keeps `evergreen.json` current by editing it **in place** in SharePoint — no local files, so it runs happily on a schedule (Azure Automation, managed identity, etc.) |
 | [SPFx web part](spfx/) | Full-page Message Center dashboard: filters, tabs, search, sharing, and a detail view for every message. In `tenantrain-ce.sppkg` |
-| [Copilot component](spfx/) | The same dashboard inside Microsoft 365 Copilot (the **TenantRain CE** agent) — a compact summary inline, the full experience when expanded |
+| [Copilot component](spfx/) | The same dashboard inside Microsoft 365 Copilot, through **Truffle**, the TenantRain agent that digs up what's changing (and, with Pulse, what's wrong) — a compact summary inline, the full experience when expanded |
 
 ## How it works
 
@@ -42,7 +47,7 @@ All screenshots use the synthetic sample data.
 Microsoft Graph (Message Center)
         │   Publish-Evergreen.ps1 (scheduled)
         ▼   read → merge changes in memory → write back
-/sites/TenantRainCE/Evergreen/evergreen.json
+/sites/TenantRainCE/SitePages/evergreen.json
         │
         ├──► SPFx web part (SharePoint page)
         └──► Copilot component (Microsoft 365 Copilot)

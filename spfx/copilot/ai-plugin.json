@@ -1,9 +1,9 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
   "schema_version": "v2.4",
-  "namespace": "tenantraince",
-  "name_for_human": "TenantRain CE",
-  "description_for_human": "Microsoft 365 admin dashboards from TenantRain Community Edition: Message Center updates (Evergreen).",
+  "namespace": "truffle",
+  "name_for_human": "Truffle",
+  "description_for_human": "Truffle by TenantRain: what's changing in Microsoft 365, from your Message Center.",
   "description_for_model": "Shows the organization's Microsoft 365 Message Center messages (planned changes, new features, retirements, required admin actions) as an interactive dashboard, filtered by search words, services, categories, a recent-days window or a message id.",
   "contact_email": "michael@functionforward.com"
 }
