@@ -441,7 +441,7 @@ Describe 'Publishing the data file (Site Pages drafts)' {
         function Get-PnPFile { param($Url, [switch]$AsFileObject) }
         function Invoke-PnPQuery { }
         $PubArgs = @{ DriveId = 'drive-1'; FileName = 'evergreen.json'; SiteUrl = 'https://contoso.sharepoint.com/sites/TenantRainCE'; LibraryName = 'SitePages' }
-        function New-Item([string]$Version, [string]$Level = 'published') {
+        function New-FakeDriveItem([string]$Version, [string]$Level = 'published') {
             [pscustomobject]@{ id = 'item-1'; publication = [pscustomobject]@{ level = $Level; versionId = $Version } }
         }
         # Graph stand-in: the item's version lives in $script:Version; checkout/check-in publish it
@@ -453,18 +453,18 @@ Describe 'Publishing the data file (Site Pages drafts)' {
                     return [pscustomobject]@{ StatusCode = 200; Text = '{}' }
                 }
                 if ($Method -eq 'POST') { return [pscustomobject]@{ StatusCode = 200; Text = '{}' } }
-                [pscustomobject]@{ StatusCode = 200; Text = (New-Item $script:Version | ConvertTo-Json -Depth 4) }
+                [pscustomobject]@{ StatusCode = 200; Text = (New-FakeDriveItem $script:Version | ConvertTo-Json -Depth 4) }
             }
         }
     }
     BeforeEach { $script:GraphPublishes = $true }
 
     It 'recognises drafts and published versions' {
-        Test-EvergreenNeedsPublish (New-Item '1.0') | Should -BeFalse
-        Test-EvergreenNeedsPublish (New-Item '3.0') | Should -BeFalse
-        Test-EvergreenNeedsPublish (New-Item '0.1') | Should -BeTrue
-        Test-EvergreenNeedsPublish (New-Item '2.3') | Should -BeTrue
-        Test-EvergreenNeedsPublish (New-Item '2.0' 'checkout') | Should -BeTrue
+        Test-EvergreenNeedsPublish (New-FakeDriveItem '1.0') | Should -BeFalse
+        Test-EvergreenNeedsPublish (New-FakeDriveItem '3.0') | Should -BeFalse
+        Test-EvergreenNeedsPublish (New-FakeDriveItem '0.1') | Should -BeTrue
+        Test-EvergreenNeedsPublish (New-FakeDriveItem '2.3') | Should -BeTrue
+        Test-EvergreenNeedsPublish (New-FakeDriveItem '2.0' 'checkout') | Should -BeTrue
         Test-EvergreenNeedsPublish ([pscustomobject]@{ id = 'x' }) | Should -BeFalse   # library without versioning
     }
 
