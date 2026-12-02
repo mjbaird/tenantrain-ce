@@ -23,8 +23,10 @@ This writes the synthetic sample, with dates shifted to today, to a local file.
 - **For `-Install`:** a SharePoint administrator, plus an Entra app registration you sign in
   through (the shared PnP multi-tenant app was retired in 2024, so every tenant needs its own).
 - **For the scheduled sync:** an identity with **application** permissions
-  `ServiceMessage.Read.All` (Graph) and `Sites.Selected` (Graph). That's either a managed
-  identity or an app registration with a certificate.
+  `ServiceMessage.Read.All` (**Microsoft Graph**, to read Message Center) and `Sites.Selected`
+  (**SharePoint**, to write the data file, which happens through SharePoint's REST API, like
+  `Add-PnPFile`). That's either a managed identity or an app registration with a certificate.
+  `-Install -SyncAppId` then grants it Write on the TenantRainCE site only.
 
 ## 1. One-time setup
 
@@ -79,16 +81,20 @@ about 10 light Graph calls and **doesn't write the file** (no version-history gr
 ### Option A — Azure Automation with a managed identity (no secrets)
 
 1. Create an Automation account and turn on its **system-assigned managed identity**.
-2. Give the identity Graph application permissions. Managed identities have no consent screen,
-   so assign the roles with Microsoft Graph PowerShell:
+2. Give the identity its application permissions: Graph's `ServiceMessage.Read.All` and SharePoint's `Sites.Selected`.
+   Managed identities have no consent screen, so assign the roles with Microsoft Graph PowerShell:
 
    ```powershell
    Connect-MgGraph -Scopes 'AppRoleAssignment.ReadWrite.All', 'Application.Read.All'
    $mi    = Get-MgServicePrincipal -Filter "displayName eq '<automation-account-name>'"
-   $graph = Get-MgServicePrincipal -Filter "appId eq '00000003-0000-0000-c000-000000000000'"
-   foreach ($role in 'ServiceMessage.Read.All', 'Sites.Selected') {
-       $id = ($graph.AppRoles | Where-Object Value -eq $role).Id
-       New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $graph.Id -AppRoleId $id
+   $roles = @{
+       '00000003-0000-0000-c000-000000000000' = 'ServiceMessage.Read.All'   # Microsoft Graph
+       '00000003-0000-0ff1-ce00-000000000000' = 'Sites.Selected'            # SharePoint
+   }
+   foreach ($api in $roles.Keys) {
+       $sp = Get-MgServicePrincipal -Filter "appId eq '$api'"
+       $id = ($sp.AppRoles | Where-Object Value -eq $roles[$api]).Id
+       New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $sp.Id -AppRoleId $id
    }
    $mi.AppId   # use as -SyncAppId in the install
    ```
@@ -99,8 +105,8 @@ about 10 light Graph calls and **doesn't write the file** (no version-history gr
 
 ### Option B — app registration with a certificate (any scheduler)
 
-Register an app with **application** permissions `ServiceMessage.Read.All` and `Sites.Selected`
-(admin consent), upload a certificate, and pass its ID as `-SyncAppId` in the install. Then:
+Register an app with **application** permissions `ServiceMessage.Read.All` (Microsoft Graph) and `Sites.Selected`
+(SharePoint), with admin consent, upload a certificate, and pass its ID as `-SyncAppId` in the install. Then:
 
 ```powershell
 ./scripts/Publish-Evergreen.ps1 -Tenant contoso -ClientId <app-id> `
@@ -111,7 +117,7 @@ On Windows, `-Thumbprint` uses the certificate store instead of a file.
 
 ## How a sync works
 
-1. Find the library's Graph drive. Read the file's **eTag**, then its content, into memory.
+1. Read the data file's **ETag**, then its content, into memory (SharePoint REST).
 2. List every Message Center id + `lastModifiedDateTime` (no bodies). Compare with the file:
    new, changed and **withdrawn** messages are all detected.
 3. Fetch only the new/changed messages (one paged full pull above 20 changes).
@@ -166,7 +172,7 @@ without writing.
 | Symptom | Likely cause |
 |---|---|
 | `Graph GET .../serviceAnnouncement/messages failed: HTTP 403` | The identity lacks `ServiceMessage.Read.All`, or (delegated) your account can't read Message Center |
-| `HTTP 403` on `sites/...` or `drives/...` | The sync identity wasn't granted this site; run `-Install -SyncAppId <id>` again |
+| `SharePoint ... failed: HTTP 401/403` | The identity can't write to the site. App-only: it needs SharePoint's `Sites.Selected` permission *and* the site grant (`-Install -SyncAppId <id>`) |
 | `Library 'Evergreen' not found` | Run `-Install` first, or pass `-LibraryName` |
 | `Interactive sign-in needs -ClientId` | Register an app (step 1) and pass its client ID |
 | Warning `changed while syncing` | Another run wrote the file at the same time; it retries automatically |
@@ -177,11 +183,12 @@ Site Pages keeps **draft (minor) versions**, so a file written there stays an un
 Site readers, which includes the dashboard and Truffle, would keep seeing the previous version. So after every write the
 script **publishes a major version**:
 
-1. **Through Microsoft Graph:** it checks the file out, then checks it in as *published*. This needs only the sync identity's
-   `Sites.Selected` grant on the site.
-2. **If Graph leaves a draft:** it uses PnP's `File.Publish()`, the same step the TenantRain dashboard uses after uploading.
-   With app-only sign-in (a certificate or managed identity) this route also needs the identity to have SharePoint's
-   `Sites.Selected` application permission, in addition to Graph's.
+1. If the file is checked out (libraries that require check-out), it checks it in as a **major** version.
+2. Otherwise it **publishes** the draft: the same `File.Publish()` step the TenantRain dashboard uses after `Add-PnPFile`.
+
+The data file is read and written through **SharePoint's REST API** with the PnP connection's token. Microsoft Graph doesn't
+expose Site Pages, which is a page library. The write only replaces the file if it hasn't changed since it was read
+(`IF-MATCH` on its ETag), so two runs can't overwrite each other.
 
 It then reads the file's version back to confirm it is published. If a run still ends with a draft, the summary's
 `Publication` is `Draft` and a warning explains why. The **next run publishes it** even when Message Center hasn't changed,
