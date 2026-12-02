@@ -3,7 +3,7 @@
   "solution": {
     "name": "tenantrain-ce-client-side-solution",
     "id": "cc633720-4524-4061-8a17-5894aaec5a94",
-    "version": "0.2.0.0",
+    "version": "0.2.1.0",
     "includeClientSideAssets": true,
     "skipFeatureDeployment": true,
     "isDomainIsolated": false,
@@ -30,7 +30,7 @@
         "title": "TenantRain CE",
         "description": "TenantRain Community Edition web parts and Copilot components.",
         "id": "d7476171-c879-4321-99ce-0ab23360364f",
-        "version": "0.2.0.0"
+        "version": "0.2.1.0"
       }
     ]
   },

@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
   "manifestVersion": "1.29",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "id": "68e90e58-16f4-4be4-818b-6e6dc4bd4b64",
   "developer": {
     "name": "TenantRain",
@@ -21,7 +21,7 @@
     "short": "What's changing in Microsoft 365, dug up for you.",
     "full": "Truffle digs up what's changing in Microsoft 365 for your organization: Message Center updates, new features, retirements and the actions admins need to take. Ask about a service, a deadline or a message, get an interactive dashboard you can filter, expand and share, and ask Truffle to explain any message. Part of TenantRain Community Edition."
   },
-  "accentColor": "#1A428A",
+  "accentColor": "#C3AAAB",
   "copilotAgents": {
     "declarativeAgents": [
       {
