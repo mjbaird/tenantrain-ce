@@ -7,7 +7,7 @@ import type { ILoadResult } from '../../../evergreen/dataSource';
 import { type IToolArgs, filtersFromArgs } from '../../../evergreen/copilotArgs';
 import { type IFilters, matchesFilters, svcLabel } from '../../../evergreen/model';
 import {
-  MAX_CONTEXT_ITEMS, askPrompt, contextText, forgetAsk, messageFacts, pendingAsk, rememberAsk
+  MAX_CONTEXT_ITEMS, askFactsText, askPrompt, contextText, forgetAsk, messageFacts, pendingAsk, rememberAsk
 } from '../../../evergreen/copilotContext';
 import { EvergreenApp } from '../../../evergreen/components/EvergreenApp';
 import { CopilotSummary } from '../../../evergreen/components/CopilotSummary';
@@ -105,8 +105,19 @@ export const EvergreenCopilotView: React.FC<IEvergreenCopilotViewProps> = (p) =>
   const ask = React.useCallback((m: IEvergreenMessage): void => {
     rememberAsk(m.id);
     openRef.current = m;
+    // Copilot doesn't reliably pass screen context with a follow-up, so the message's text goes
+    // with the prompt: as a second block meant for the assistant (hosts that honour the audience
+    // keep it out of the chat), or, if the host refuses that, inline with the prompt.
+    const prompt = askPrompt(m);
+    const facts = askFactsText(m);
+    const inline = (): Promise<unknown> =>
+      bridge.sendFollowUpMessageAsync([createCopilotTextContent(`${prompt}\n\n${facts}`)]);
     pushContext()
-      .then(() => bridge.sendFollowUpMessageAsync([createCopilotTextContent(askPrompt(m))]))
+      .then(() => bridge.sendFollowUpMessageAsync([
+        createCopilotTextContent(prompt),
+        createCopilotTextContent(facts, { audience: ['assistant'], priority: 1 })
+      ]))
+      .then((r) => (r && r.isError ? inline() : undefined), () => inline())
       .catch(() => undefined);
   }, [bridge, pushContext]);
 

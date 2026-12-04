@@ -154,7 +154,7 @@ $ErrorActionPreference = 'Stop'
 
 # Settings as functions rather than $script: variables, so they resolve the same way when
 # the script runs and when tests dot-source it.
-function Get-EvergreenVersion { '0.2.5' }
+function Get-EvergreenVersion { '0.2.6' }
 function Get-EvergreenSchemaVersion { 1 }
 # Manifest id of the Evergreen web part (spfx/src/webparts/evergreen/EvergreenWebPart.manifest.json).
 function Get-EvergreenWebPartId { '16e9b84d-23e2-4670-abc9-73ef55a7d534' }

@@ -57,6 +57,11 @@ export function askPrompt(m: IEvergreenMessage): string {
     (m.actionRequired ? ` before ${localDate(m.actionRequired)}` : '') + '.';
 }
 
+/** The text block "Ask Copilot" sends with its prompt, so the answer never depends on screen context. */
+export function askFactsText(m: IEvergreenMessage): string {
+  return `Full text of ${m.id} from the Evergreen detail panel:\n${messageFacts(m)}`;
+}
+
 interface IPendingAsk { id: string; at: number }
 
 function store(): Storage | undefined {

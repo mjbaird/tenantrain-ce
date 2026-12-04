@@ -1,6 +1,6 @@
 import type { IEvergreenMessage } from './contract';
 import {
-  MAX_BODY_CHARS, PENDING_ASK_MS, askPrompt, contextText, forgetAsk, pendingAsk, rememberAsk
+  MAX_BODY_CHARS, PENDING_ASK_MS, askFactsText, askPrompt, contextText, forgetAsk, pendingAsk, rememberAsk
 } from './copilotContext';
 
 const msg = (id: string, extra: Partial<IEvergreenMessage> = {}): IEvergreenMessage => ({
@@ -39,6 +39,15 @@ describe('askPrompt', () => {
     expect(p).toContain('MC5');
     expect(p).toContain('Title MC5');
     expect(p).toContain('before');
+  });
+});
+
+describe('askFactsText', () => {
+  it('carries the full text of the message, labelled for Truffle', () => {
+    const t = askFactsText(msg('MC5', { actionRequired: '2027-01-15T00:00:00Z' }));
+    expect(t).toMatch(/^Full text of MC5 from the Evergreen detail panel:/);
+    expect(t).toContain('Body of MC5');
+    expect(t).toContain('Act by:');
   });
 });
 
