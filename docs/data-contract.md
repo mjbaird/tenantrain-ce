@@ -5,7 +5,7 @@ Copilot component read it.
 
 | | |
 |---|---|
-| Default location | `/sites/TenantRainCE/SitePages/evergreen.json` |
+| Default location | `/sites/TenantRainCE/TenantRainData/evergreen.json` (before 0.2.5: `SitePages/evergreen.json`) |
 | JSON Schema | [`schema/evergreen.schema.json`](../schema/evergreen.schema.json) |
 | Reference rules (JS) | [`tools/lib/evergreen-data.mjs`](../tools/lib/evergreen-data.mjs) |
 | Sample | [`samples/evergreen.sample.json`](../samples/evergreen.sample.json) (synthetic) |
@@ -43,7 +43,7 @@ Both rules follow from two requirements:
 | `totalMessages` | ✔ | int | `= messages.length` |
 | `majorCount` | ✔ | int | Messages with `isMajor` |
 | `servicesCount` | ✔ | int | `= services.length` |
-| `generator` | | string | e.g. `Publish-Evergreen.ps1 0.1.0` |
+| `generator` | | string | e.g. `Publish-Evergreen.ps1 0.2.7` |
 | `sample` | | bool | `true` for synthetic data; readers may show a "Sample data" badge |
 | `generatedDisplay` | | string | Suite legacy. Readers should format `generated` themselves |
 

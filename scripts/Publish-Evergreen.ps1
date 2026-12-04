@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Installs Evergreen (TenantRain Community Edition) and keeps evergreen.json current by editing it in place
-    in a SharePoint document library.
+    in a SharePoint document library (TenantRainData).
 
 .DESCRIPTION
     Evergreen publishes Microsoft 365 Message Center to a SharePoint site as one JSON file that
@@ -12,14 +12,15 @@
         Reads evergreen.json from the library into memory, asks Microsoft Graph which Message
         Center items changed, fetches only those, merges, and writes the file back - only if
         something changed, and only if nobody else wrote it in the meantime (If-Match on the eTag).
-        The file lives in the site's Site Pages library; each write is published as a major version
-        so site readers see it at once. Nothing is written to local disk, so it runs anywhere: Azure Automation, a container,
+        The file lives in its own library, TenantRainData, which keeps no drafts, so readers see each
+        write at once. Nothing is written to local disk, so it runs anywhere: Azure Automation, a container,
         a GitHub Actions runner, your laptop.
 
     -Install (run once, interactively, as a SharePoint admin):
         Creates the site (default /sites/TenantRainCE, shared by future TenantRain community editions),
-        the page SitePages/evergreen.aspx, optional read access, an optional Sites.Selected grant for
-        the scheduled identity, and the first SitePages/evergreen.json.
+        the TenantRainData library, the page SitePages/evergreen.aspx, optional read access, the first
+        TenantRainData/evergreen.json and, with -SyncAppId, a grant for the scheduled identity on that
+        one file.
 
     See docs/publish-evergreen.md for app registration, permissions and scheduling.
 
@@ -29,8 +30,9 @@
 .PARAMETER SiteUrl
     Full site URL. Overrides the default https://<Tenant>.sharepoint.com/sites/TenantRainCE.
 .PARAMETER LibraryName
-    Library that holds the data file. Default 'SitePages' (Site Pages, which every site has).
-    A custom library that doesn't exist is created by -Install, with -MaxVersions major versions.
+    Library that holds the data file. Default 'TenantRainData', created by -Install with -MaxVersions
+    major versions and no drafts. 'SitePages' (the location before 0.2.5) still works, through
+    SharePoint REST with a publish after each write, but only a whole-site grant can cover it.
 .PARAMETER FileName
     Data file name. Default 'evergreen.json'.
 .PARAMETER DaysBack
@@ -60,7 +62,14 @@
     makes room for the dashboard: minimal header, no site title, navigation or footer.
 .PARAMETER SyncAppId
     -Install only. Client ID of the app registration or managed identity that runs the scheduled
-    sync. It is granted Write on this site only (Sites.Selected).
+    sync. It is granted Write on the data file only (see -SyncScope).
+.PARAMETER SyncScope
+    -Install only. What -SyncAppId is granted Write on: 'File' (default; the data file only, app
+    permission Files.SelectedOperations.Selected), 'Library' (TenantRainData; Lists.SelectedOperations.Selected)
+    or 'Site' (the whole site; Sites.Selected).
+.PARAMETER DataFileId
+    The data file's '<drive id>/<item id>', printed by -Install. Scheduled identities granted only the
+    file pass it so they never need to look anything else up.
 .PARAMETER ClientId
     Entra app registration used to connect (interactive, device code or certificate).
 .PARAMETER CertificatePath
@@ -83,12 +92,16 @@
     One-time setup as a SharePoint admin.
 
 .EXAMPLE
-    ./Publish-Evergreen.ps1 -Tenant contoso -ManagedIdentity
+    ./Publish-Evergreen.ps1 -Tenant contoso -ManagedIdentity -DataFileId <id-from-install>
     Scheduled sync from Azure Automation.
+
+.EXAMPLE
+    ./Publish-Evergreen.ps1 -Tenant contoso -ClientId <sync-app-id> -Thumbprint <thumbprint> -DataFileId <id-from-install>
+    Scheduled sync with an app registration and a certificate (e.g. from Windows Task Scheduler).
 
 .OUTPUTS
     A summary object: Status (Created | Updated | Unchanged | WrittenToFile), Added, Updated,
-    Removed, Total, Location.
+    Removed, Total, Location, Publication (Published | NotNeeded | Draft).
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
     Justification = 'Coloured progress for people running -Install interactively; the summary object is the script output.')]
@@ -100,7 +113,7 @@
 param(
     [string]$Tenant,
     [string]$SiteUrl,
-    [string]$LibraryName = 'SitePages',
+    [string]$LibraryName = 'TenantRainData',
     [string]$FileName = 'evergreen.json',
     [ValidateRange(1, 3650)][int]$DaysBack = 90,
     [string[]]$Services,
@@ -113,6 +126,8 @@ param(
     [string[]]$Readers = @(),
     [string]$SyncAppId,
     [string]$SyncAppDisplayName = 'TenantRain CE sync',
+    [ValidateSet('File', 'Library', 'Site')][string]$SyncScope = 'File',
+    [string]$DataFileId,
     [ValidateRange(1, 50000)][int]$MaxVersions = 10,
     [string]$SiteTitle = 'TenantRain CE',
     [string]$PageName = 'evergreen',
@@ -139,7 +154,7 @@ $ErrorActionPreference = 'Stop'
 
 # Settings as functions rather than $script: variables, so they resolve the same way when
 # the script runs and when tests dot-source it.
-function Get-EvergreenVersion { '0.1.0' }
+function Get-EvergreenVersion { '0.2.7' }
 function Get-EvergreenSchemaVersion { 1 }
 # Manifest id of the Evergreen web part (spfx/src/webparts/evergreen/EvergreenWebPart.manifest.json).
 function Get-EvergreenWebPartId { '16e9b84d-23e2-4670-abc9-73ef55a7d534' }
@@ -461,7 +476,10 @@ function Invoke-EvergreenGraph {
             continue
         }
         if ($code -ge 400 -and $code -notin $AllowStatus) {
-            throw "Graph $Method $Uri failed: HTTP $code $($resp.Content)"
+            $hint = if ($code -notin 401, 403) { '' }
+                elseif ($Uri -match 'serviceAnnouncement') { ' (the identity needs ServiceMessage.Read.All; app-only sign-in needs it as an application permission with admin consent - see docs/publish-evergreen.md)' }
+                else { ' (the identity can''t reach the data file. Scheduled identities are granted it by -Install -SyncAppId; see docs/publish-evergreen.md)' }
+            throw "Graph $Method $Uri failed: HTTP $code$hint $($resp.Content)"
         }
         $text = if ($resp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
         return [pscustomobject]@{ StatusCode = $code; Headers = $resp.Headers; Text = $text }
@@ -562,6 +580,7 @@ function Get-EvergreenFileLocation {
     $folder = ([Uri]$site).AbsolutePath.TrimEnd('/') + '/' + $LibraryName.Trim('/')
     $enc = { param($path) [Uri]::EscapeDataString($path.Replace("'", "''")) }
     [pscustomobject]@{
+        Kind     = 'SharePoint'
         Api      = "$site/_api/web"
         Folder   = $folder
         File     = "$folder/$FileName"
@@ -584,6 +603,7 @@ function Read-EvergreenFile {
     <# Returns Exists, ETag, NeedsPublish and Document. The ETag is read BEFORE the content, so a
        write by anyone after this point changes it and the conditional write fails safely. #>
     param([Parameter(Mandatory)]$Location)
+    if ($Location.Kind -eq 'Graph') { return Read-EvergreenGraphFile -Location $Location }
     $meta = Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)?`$select=ETag,Level" -AllowStatus 404
     if ($meta.StatusCode -eq 404) { return [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null; NeedsPublish = $false } }
     $info = Read-EvergreenJsonText $meta.Text
@@ -598,6 +618,7 @@ function Write-EvergreenFile {
        (IF-MATCH; HTTP 412 otherwise). Without -ETag it creates or overwrites the file.
        Returns $true on success, $false on a 412 conflict. #>
     param([Parameter(Mandatory)]$Location, [Parameter(Mandatory)][string]$Json, [string]$ETag)
+    if ($Location.Kind -eq 'Graph') { return Write-EvergreenGraphFile -Location $Location -Json $Json -ETag $ETag }
     $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
     if ($ETag) {
         $resp = Invoke-EvergreenSharePoint -Method POST -Uri "$($Location.FileApi)/`$value" -Body $bytes `
@@ -614,6 +635,8 @@ function Publish-EvergreenFile {
        step the TenantRain dashboard does after Add-PnPFile. Checks the result by reading the
        file's level back. Returns NotNeeded, Published or Draft; Draft also writes a warning. #>
     param([Parameter(Mandatory)]$Location)
+    # A TenantRainData-style library keeps no drafts: every write is already what readers see.
+    if ($Location.Kind -eq 'Graph') { return 'NotNeeded' }
     $level = { (Read-EvergreenJsonText (Invoke-EvergreenSharePoint -Uri "$($Location.FileApi)?`$select=Level").Text).Level }
     $now = & $level
     if (-not (Test-EvergreenNeedsPublish $now)) { return 'NotNeeded' }
@@ -633,8 +656,218 @@ function Publish-EvergreenFile {
     }
     Write-Warning ("$($Location.FileName) was written but is still a draft ($why). Site readers - the dashboard and Truffle - see " +
         "the previous published version until it is published. Publish it in the library, or see docs/publish-evergreen.md " +
-        "(Publishing the data file).")
+        "(Keeping the data file in Site Pages).")
     return 'Draft'
+}
+
+# =====================================================================================
+# The data file in its own library (default TenantRainData) - through Microsoft Graph, by drive
+# and item id. That's what a file-only grant (Files.SelectedOperations.Selected) covers, so the
+# scheduled identity needs access to this one file and nothing else. Site Pages, which Graph
+# doesn't expose, keeps using the SharePoint REST functions above.
+# =====================================================================================
+
+function Get-EvergreenDataLocation {
+    <# Where the data file lives and how to reach it. Site Pages: SharePoint REST. Any other
+       library: Graph, resolved on first use (see Resolve-EvergreenGraphLocation). -DataFileId
+       ('<drive id>/<item id>', printed by -Install) skips the lookup. #>
+    param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName,
+          [Parameter(Mandatory)][string]$FileName, [string]$DataFileId)
+    if ($LibraryName.Trim('/') -eq 'SitePages') {
+        return Get-EvergreenFileLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+    }
+    $site = $SiteUrl.TrimEnd('/')
+    $driveId = $null; $itemId = $null
+    if ($DataFileId) {
+        # Quotes typed into a scheduled task's arguments reach -File literally: ignore them.
+        $parts = $DataFileId.Trim().Trim("'", '"').Trim() -split '/'
+        if ($parts.Count -ne 2 -or -not $parts[0] -or -not $parts[1]) {
+            throw "-DataFileId must look like '<drive id>/<item id>', as printed by -Install. Got '$DataFileId'."
+        }
+        $driveId, $itemId = $parts
+    }
+    [pscustomobject]@{
+        Kind = 'Graph'; SiteUrl = $site; LibraryName = $LibraryName.Trim('/'); FileName = $FileName
+        Url = "$site/$($LibraryName.Trim('/'))/$FileName"
+        SiteId = $null; DriveId = $driveId; ItemId = $itemId; Resolved = [bool]$DataFileId
+    }
+}
+
+function ConvertTo-EvergreenShareToken {
+    <# Graph's /shares id for an absolute URL: 'u!' + unpadded base64url. #>
+    param([Parameter(Mandatory)][string]$Url)
+    'u!' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Url)).TrimEnd('=').Replace('/', '_').Replace('+', '-')
+}
+
+function Resolve-EvergreenGraphLocation {
+    <# Fills in DriveId and ItemId (ItemId stays $null if the file doesn't exist yet).
+       1. Through the site: works for anyone with access to the site (you, during -Install).
+       2. Through the file's URL (/shares): works for an identity granted only this file.
+       If neither works, the identity needs -DataFileId. #>
+    param([Parameter(Mandatory)]$Location)
+    if ($Location.Resolved) { return }
+    $uri = [Uri]$Location.SiteUrl
+    $siteProblem = $null
+    try {
+        $site = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($uri.Host):$($uri.AbsolutePath.TrimEnd('/'))?`$select=id").Text
+        $Location.SiteId = $site.id
+        $drives = @((Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "sites/$($site.id)/drives?`$select=id,name,webUrl").Text).value)
+        $want = $Location.LibraryName
+        $drive = $drives | Where-Object { ([string]$_.webUrl).TrimEnd('/') -like "*/$want" -or $_.name -eq $want } | Select-Object -First 1
+        if (-not $drive) {
+            throw "Library '$want' not found on $($Location.SiteUrl). Run -Install (it creates it), or pass -LibraryName."
+        }
+        $Location.DriveId = $drive.id
+        $item = Invoke-EvergreenGraph -Uri "drives/$($drive.id)/root:/$([Uri]::EscapeDataString($Location.FileName))?`$select=id" -AllowStatus 404
+        if ($item.StatusCode -ne 404) { $Location.ItemId = (Read-EvergreenJsonText $item.Text).id }
+        $Location.Resolved = $true
+        return
+    } catch {
+        if ($_.Exception.Message -like "Library '*") { throw }
+        $siteProblem = $_.Exception.Message
+    }
+    try {
+        $item = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "shares/$(ConvertTo-EvergreenShareToken $Location.Url)/driveItem?`$select=id,parentReference").Text
+        $Location.DriveId = $item.parentReference.driveId
+        $Location.ItemId = $item.id
+        $Location.Resolved = $true
+    } catch {
+        throw ("Can't find $($Location.Url) with this identity. If it was granted only the data file, pass -DataFileId " +
+               "'<drive id>/<item id>' as printed by -Install. Site lookup: $siteProblem. File lookup: $($_.Exception.Message)")
+    }
+}
+
+function Read-EvergreenGraphFile {
+    param([Parameter(Mandatory)]$Location)
+    Resolve-EvergreenGraphLocation -Location $Location
+    $missing = [pscustomobject]@{ Exists = $false; ETag = $null; Document = $null; NeedsPublish = $false }
+    if (-not $Location.ItemId) { return $missing }
+    $item = "drives/$($Location.DriveId)/items/$($Location.ItemId)"
+    $meta = Invoke-EvergreenGraph -Uri "$($item)?`$select=id,eTag" -AllowStatus 404
+    if ($meta.StatusCode -eq 404) { $Location.ItemId = $null; return $missing }
+    $info = Read-EvergreenJsonText $meta.Text
+    $content = Invoke-EvergreenGraph -Uri "$item/content"
+    $doc = $null
+    try { $doc = Read-EvergreenJsonText $content.Text } catch { Write-Warning "Existing $($Location.FileName) is not valid JSON; it will be rebuilt." }
+    [pscustomobject]@{ Exists = $true; ETag = $info.eTag; Document = $doc; NeedsPublish = $false }
+}
+
+function Write-EvergreenGraphFile {
+    <# Same contract as Write-EvergreenFile: $true when written, $false on a 412 (someone else
+       wrote it since it was read). Small files go in one request; large ones (over 4 MB) through
+       an upload session. Creating the file needs access to the library, so only -Install and
+       runs with site access can create it; a file-only identity can only update it. #>
+    param([Parameter(Mandatory)]$Location, [Parameter(Mandatory)][string]$Json, [string]$ETag,
+          [int]$SimpleUploadLimit = 4MB, [int]$ChunkSize = 10 * 320KB)
+    Resolve-EvergreenGraphLocation -Location $Location
+    $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
+    $headers = @{}
+    if ($ETag) { $headers['If-Match'] = $ETag }
+    $target = if ($Location.ItemId) { "drives/$($Location.DriveId)/items/$($Location.ItemId)" }
+              else { "drives/$($Location.DriveId)/root:/$([Uri]::EscapeDataString($Location.FileName)):" }
+
+    if ($bytes.Length -le $SimpleUploadLimit) {
+        $resp = Invoke-EvergreenGraph -Method PUT -Uri "$target/content" -Body $bytes -ContentType 'application/json' -Headers $headers -AllowStatus 412
+        if ($resp.StatusCode -eq 412) { return $false }
+        $Location.ItemId = (Read-EvergreenJsonText $resp.Text).id
+        return $true
+    }
+
+    $session = Invoke-EvergreenGraph -Method POST -Uri "$target/createUploadSession" -Headers $headers -AllowStatus 412 `
+        -ContentType 'application/json' -Body '{"item":{"@microsoft.graph.conflictBehavior":"replace"}}'
+    if ($session.StatusCode -eq 412) { return $false }
+    $uploadUrl = (Read-EvergreenJsonText $session.Text).uploadUrl
+    for ($start = 0; $start -lt $bytes.Length; $start += $ChunkSize) {
+        $end = [Math]::Min($start + $ChunkSize, $bytes.Length) - 1
+        $chunk = [byte[]]::new($end - $start + 1)
+        [Array]::Copy($bytes, $start, $chunk, 0, $chunk.Length)
+        # The upload URL carries its own authorization; Graph rejects a bearer token on it.
+        $r = Send-EvergreenUploadChunk -Uri $uploadUrl -Chunk $chunk -Range "bytes $start-$end/$($bytes.Length)"
+        if ($r.StatusCode -eq 412) { return $false }
+        if ($r.StatusCode -ge 400) { throw "Upload of $($Location.FileName) failed at bytes $($start)-$($end): HTTP $($r.StatusCode) $($r.Text)" }
+        if ($r.StatusCode -in 200, 201) { $Location.ItemId = (Read-EvergreenJsonText $r.Text).id }
+    }
+    return $true
+}
+
+function Send-EvergreenUploadChunk {
+    param([Parameter(Mandatory)][string]$Uri, [Parameter(Mandatory)][byte[]]$Chunk, [Parameter(Mandatory)][string]$Range)
+    $resp = Invoke-WebRequest -Uri $Uri -Method PUT -Body $Chunk -Headers @{ 'Content-Range' = $Range } `
+        -ContentType 'application/octet-stream' -SkipHttpErrorCheck -UseBasicParsing
+    $text = if ($resp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
+    [pscustomobject]@{ StatusCode = [int]$resp.StatusCode; Text = $text }
+}
+
+function Test-EvergreenAppGrant {
+    <# True if a Graph permissions listing already gives this app write (or more). #>
+    param($Permissions, [Parameter(Mandatory)][string]$AppId)
+    foreach ($perm in @($Permissions)) {
+        if ($null -eq $perm) { continue }
+        $apps = foreach ($who in 'grantedToV2', 'grantedTo') {
+            if ($perm.PSObject.Properties.Name -contains $who -and $perm.$who -and $perm.$who.PSObject.Properties.Name -contains 'application') { $perm.$who.application }
+        }
+        if ($perm.PSObject.Properties.Name -contains 'grantedToIdentitiesV2') { $apps = @($apps) + @($perm.grantedToIdentitiesV2 | ForEach-Object { $_.application }) }
+        if (@($apps | Where-Object { $_ -and $_.id -eq $AppId }).Count -and
+            @($perm.roles | Where-Object { $_ -in 'write', 'owner', 'fullcontrol', 'manage' }).Count) { return $true }
+    }
+    return $false
+}
+
+function Grant-EvergreenSyncAccess {
+    <# Gives the scheduled identity Write on exactly what it needs.
+         File    (default) - the data file only. App permission: Files.SelectedOperations.Selected (Graph).
+         Library - the data file's library. App permission: Lists.SelectedOperations.Selected (Graph).
+         Site    - the whole site. App permission: Sites.Selected (Graph, plus SharePoint for Site Pages).
+       Safe to re-run: an existing grant is left alone. Returns what was granted. #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)]$Location, [Parameter(Mandatory)][string]$AppId, [string]$DisplayName = 'TenantRain CE sync',
+          [ValidateSet('File', 'Library', 'Site')][string]$Scope = 'File')
+    if ($Location.Kind -ne 'Graph' -and $Scope -ne 'Site') {
+        throw "A $($Scope.ToLower())-only grant needs the data file in its own library (default TenantRainData). Site Pages can only be granted with -SyncScope Site."
+    }
+    $body = @{ roles = @('write'); grantedTo = @{ application = @{ id = $AppId; displayName = $DisplayName } } } | ConvertTo-Json -Depth 5 -Compress
+    switch ($Scope) {
+        'File' {
+            Resolve-EvergreenGraphLocation -Location $Location
+            if (-not $Location.ItemId) { throw "$($Location.Url) doesn't exist yet, so it can't be granted. Run -Install, which creates it first." }
+            $perms = "drives/$($Location.DriveId)/items/$($Location.ItemId)/permissions"
+            $what = $Location.Url
+        }
+        'Library' {
+            Resolve-EvergreenGraphLocation -Location $Location
+            if (-not $Location.SiteId) { throw "Couldn't look up the site of $($Location.Url)." }
+            $list = Read-EvergreenJsonText (Invoke-EvergreenGraph -Uri "drives/$($Location.DriveId)/list?`$select=id").Text
+            $perms = "sites/$($Location.SiteId)/lists/$($list.id)/permissions"
+            $what = "$($Location.SiteUrl)/$($Location.LibraryName)"
+        }
+        'Site' {
+            $site = if ($Location.Kind -eq 'Graph') { $Location.SiteUrl } else { $Location.Url -replace '/[^/]+/[^/]+$', '' }
+            if ($PSCmdlet.ShouldProcess($AppId, "Grant Write on $site (the whole site)")) {
+                $grant = Get-Command Grant-PnPEntraIDAppSitePermission, Grant-PnPAzureADAppSitePermission -ErrorAction SilentlyContinue | Select-Object -First 1
+                & $grant -AppId $AppId -DisplayName $DisplayName -Site $site -Permissions Write | Out-Null
+            }
+            return [pscustomobject]@{ Scope = 'Site'; Target = $site; Status = 'Granted' }
+        }
+    }
+    # Granting an application on a file or list is newer than site grants; if v1.0 doesn't take it,
+    # the same request goes to beta.
+    $api = 'v1.0'
+    $existing = Invoke-EvergreenGraph -Uri "https://graph.microsoft.com/$api/$perms" -AllowStatus 400, 404
+    if ($existing.StatusCode -in 400, 404) {
+        $api = 'beta'
+        $existing = Invoke-EvergreenGraph -Uri "https://graph.microsoft.com/$api/$perms" -AllowStatus 404
+    }
+    if ($existing.StatusCode -ne 404 -and (Test-EvergreenAppGrant -Permissions (Read-EvergreenJsonText $existing.Text).value -AppId $AppId)) {
+        return [pscustomobject]@{ Scope = $Scope; Target = $what; Status = 'AlreadyGranted' }
+    }
+    if ($PSCmdlet.ShouldProcess($AppId, "Grant Write on $what only")) {
+        $r = Invoke-EvergreenGraph -Method POST -Uri "https://graph.microsoft.com/$api/$perms" -Body $body -ContentType 'application/json' -AllowStatus 400
+        if ($r.StatusCode -eq 400 -and $api -eq 'v1.0') {
+            $r = Invoke-EvergreenGraph -Method POST -Uri "https://graph.microsoft.com/beta/$perms" -Body $body -ContentType 'application/json' -AllowStatus 400
+        }
+        if ($r.StatusCode -eq 400) { throw "Graph refused the grant on $($what): $($r.Text)" }
+    }
+    [pscustomobject]@{ Scope = $Scope; Target = $what; Status = 'Granted' }
 }
 
 # =====================================================================================
@@ -691,8 +924,8 @@ function Sync-Evergreen {
     param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName,
           [Parameter(Mandatory)][string]$FileName, [int]$DaysBack, [string[]]$Wanted, [switch]$Full,
           [int]$MaxWriteAttempts = 3,   # retries when someone else wrote the file (HTTP 412)
-          [DateTime]$NowUtc = [DateTime]::UtcNow)
-    $where = Get-EvergreenFileLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+          [DateTime]$NowUtc = [DateTime]::UtcNow, [string]$DataFileId, $Location)
+    $where = if ($Location) { $Location } else { Get-EvergreenDataLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName -DataFileId $DataFileId }
     $location = $where.Url
 
     for ($attempt = 1; $attempt -le $MaxWriteAttempts; $attempt++) {
@@ -732,8 +965,8 @@ function Publish-EvergreenDocument {
     <# Writes a whole document (sample / install), unconditionally replacing the file. #>
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)]$Document, [Parameter(Mandatory)][string]$SiteUrl,
-          [Parameter(Mandatory)][string]$LibraryName, [Parameter(Mandatory)][string]$FileName)
-    $where = Get-EvergreenFileLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+          [Parameter(Mandatory)][string]$LibraryName, [Parameter(Mandatory)][string]$FileName, [string]$DataFileId, $Location)
+    $where = if ($Location) { $Location } else { Get-EvergreenDataLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName -DataFileId $DataFileId }
     $location = $where.Url
     $publication = ''
     if ($PSCmdlet.ShouldProcess($location, 'Write evergreen.json')) {
@@ -780,8 +1013,7 @@ function Install-Evergreen {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName,
           [Parameter(Mandatory)][hashtable]$Auth, [string]$SiteTitle, [int]$MaxVersions,
-          [string[]]$Readers, [string]$SyncAppId, [string]$SyncAppDisplayName, [string]$PageName = 'evergreen',
-          [switch]$KeepSiteChrome)
+          [string[]]$Readers, [string]$PageName = 'evergreen', [switch]$KeepSiteChrome)
 
     $root = ([Uri]$SiteUrl).GetLeftPart([UriPartial]::Authority)
     Write-Host "Connecting to $root ..." -ForegroundColor Cyan
@@ -796,14 +1028,14 @@ function Install-Evergreen {
     }
 
     Connect-Evergreen -Url $SiteUrl -Auth $Auth
-    # The data file lives in Site Pages by default, which every site has; its versioning also
-    # governs the site's pages, so it's left as SharePoint set it. Only a custom -LibraryName that
-    # doesn't exist yet is created, with its version history capped.
+    # The data file gets its own library (default TenantRainData): the scheduled identity can be
+    # granted that one file, and the library keeps no drafts, so readers see every write at once.
+    # Site Pages (before 0.2.5) already exists and is left as SharePoint set it.
     if (-not (Get-PnPList -Identity $LibraryName -ErrorAction SilentlyContinue)) {
         if ($PSCmdlet.ShouldProcess($LibraryName, 'Create document library')) {
             New-PnPList -Title $LibraryName -Template DocumentLibrary -Url $LibraryName | Out-Null
-            Set-PnPList -Identity $LibraryName -EnableVersioning $true -MajorVersions $MaxVersions | Out-Null
-            Write-Host "Created library $LibraryName (version history capped at $MaxVersions)" -ForegroundColor Green
+            Set-PnPList -Identity $LibraryName -EnableVersioning $true -MajorVersions $MaxVersions -EnableMinorVersions $false | Out-Null
+            Write-Host "Created library $LibraryName (no drafts, version history capped at $MaxVersions)" -ForegroundColor Green
         }
     }
 
@@ -818,12 +1050,6 @@ function Install-Evergreen {
         }
     } else {
         Write-Host 'No readers added. Message Center is admin-only by default - grant site access deliberately (-Readers).' -ForegroundColor Yellow
-    }
-
-    if ($SyncAppId -and $PSCmdlet.ShouldProcess($SyncAppId, 'Grant Write on this site only (Sites.Selected)')) {
-        $grant = Get-Command Grant-PnPEntraIDAppSitePermission, Grant-PnPAzureADAppSitePermission -ErrorAction SilentlyContinue | Select-Object -First 1
-        & $grant -AppId $SyncAppId -DisplayName $SyncAppDisplayName -Site $SiteUrl -Permissions Write | Out-Null
-        Write-Host "Granted $SyncAppDisplayName ($SyncAppId) Write on $SiteUrl" -ForegroundColor Green
     }
 
     if (-not $KeepSiteChrome) { Set-EvergreenSiteChrome -SiteUrl $SiteUrl }
@@ -928,15 +1154,31 @@ if (-not $SiteUrl) { throw 'Specify -Tenant (e.g. contoso) or -SiteUrl.' }
 
 if ($Install) {
     Install-Evergreen -SiteUrl $SiteUrl -LibraryName $LibraryName -Auth $auth -SiteTitle $SiteTitle -MaxVersions $MaxVersions `
-        -Readers $Readers -SyncAppId $SyncAppId -SyncAppDisplayName $SyncAppDisplayName -PageName $PageName -KeepSiteChrome:$KeepSiteChrome
+        -Readers $Readers -PageName $PageName -KeepSiteChrome:$KeepSiteChrome
 } else {
     Connect-Evergreen -Url $SiteUrl -Auth $auth
 }
 
+$location = Get-EvergreenDataLocation -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName -DataFileId $DataFileId
 $result = if ($sample) {
-    Publish-EvergreenDocument -Document $sample -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName
+    Publish-EvergreenDocument -Document $sample -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName -Location $location
 } else {
-    Sync-Evergreen -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName -DaysBack $DaysBack -Wanted $Services -Full:($Install -or $Rebuild)
+    Sync-Evergreen -SiteUrl $SiteUrl -LibraryName $LibraryName -FileName $FileName -DaysBack $DaysBack -Wanted $Services -Full:($Install -or $Rebuild) -Location $location
 }
 Write-Host ("{0}: +{1} new, {2} updated, -{3} removed, {4} total -> {5}" -f $result.Status, $result.Added, $result.Updated, $result.Removed, $result.Total, $result.Location) -ForegroundColor Green
+
+if ($Install -and $SyncAppId) {
+    # After the write: a file-only grant needs the file to exist.
+    try {
+        $grant = Grant-EvergreenSyncAccess -Location $location -AppId $SyncAppId -DisplayName $SyncAppDisplayName -Scope $SyncScope
+        $verb = if ($grant.Status -eq 'AlreadyGranted') { 'Already granted' } else { 'Granted' }
+        Write-Host "$verb $SyncAppDisplayName ($SyncAppId) Write on $($grant.Target) only" -ForegroundColor Green
+    } catch {
+        Write-Warning ("Couldn't grant $SyncAppDisplayName ($SyncAppId) Write ($SyncScope): $($_.Exception.Message) " +
+            "Run -Install again with -SyncScope Library (or Site) for a wider grant; see docs/publish-evergreen.md.")
+    }
+}
+if ($Install -and $location.Kind -eq 'Graph' -and $location.ItemId) {
+    Write-Host "Data file id for scheduled runs: -DataFileId '$($location.DriveId)/$($location.ItemId)'" -ForegroundColor Cyan
+}
 $result

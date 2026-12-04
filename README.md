@@ -6,7 +6,7 @@ package and one Copilot agent.
 
 | Dashboard | Status |
 |---|---|
-| **Evergreen**: Microsoft 365 Message Center (`SitePages/evergreen.aspx`) | In development (this README) |
+| **Evergreen**: Microsoft 365 Message Center (`SitePages/evergreen.aspx`) | Available (this README) |
 | **Pulse**: Microsoft 365 service health | Planned |
 | Home page | Planned |
 
@@ -17,8 +17,7 @@ and what's broken, in Microsoft 365."*
 
 The rest of this README covers **Evergreen**.
 
-> **Status:** early development. The script, web part and Copilot component are built and tested locally, but not
-> yet in a live tenant. See the [plan](docs/plan.md).
+> **Status:** v0.2.7, in use on a live tenant. See the [roadmap](docs/roadmap.md) for what's next.
 
 ## Screenshots
 
@@ -37,7 +36,7 @@ All screenshots use the synthetic sample data.
 
 | Piece | What it does |
 |---|---|
-| [`scripts/Publish-Evergreen.ps1`](scripts/) | Creates the Evergreen site and library, then keeps `evergreen.json` current by editing it **in place** in SharePoint — no local files, so it runs happily on a schedule (Azure Automation, managed identity, etc.) |
+| [`scripts/Publish-Evergreen.ps1`](scripts/) | Creates the TenantRain CE site and the Evergreen page, then keeps `evergreen.json` current by editing it **in place** in SharePoint — no local files, so it runs happily on a schedule (Azure Automation, managed identity, etc.) |
 | [SPFx web part](spfx/) | Full-page Message Center dashboard: filters, tabs, search, sharing, and a detail view for every message. In `tenantrain-ce.sppkg` |
 | [Copilot component](spfx/) | The same dashboard inside Microsoft 365 Copilot, through **Truffle**, the TenantRain agent that digs up what's changing (and, with Pulse, what's wrong) — a compact summary inline, the full experience when expanded |
 
@@ -47,7 +46,7 @@ All screenshots use the synthetic sample data.
 Microsoft Graph (Message Center)
         │   Publish-Evergreen.ps1 (scheduled)
         ▼   read → merge changes in memory → write back
-/sites/TenantRainCE/SitePages/evergreen.json
+/sites/TenantRainCE/TenantRainData/evergreen.json
         │
         ├──► SPFx web part (SharePoint page)
         └──► Copilot component (Microsoft 365 Copilot)
@@ -55,6 +54,18 @@ Microsoft Graph (Message Center)
 
 No SharePoint lists and no tenant-wide settings are required. Your personal preferences
 (theme, "new since last visit") are stored in your browser.
+
+## Get started
+
+1. Download `tenantrain-ce.sppkg` and `Publish-Evergreen.ps1` from the
+   [latest release](https://github.com/mjbaird/tenantrain-ce/releases/latest).
+2. Upload the package to your tenant app catalog, enable it, and choose **Sync to Teams** so Truffle appears in
+   Copilot.
+3. Run `Publish-Evergreen.ps1 -Install` to create the site, page and data file, then schedule the sync. Both are in
+   [docs/publish-evergreen.md](docs/publish-evergreen.md).
+
+To build the package yourself, see [spfx/README.md](spfx/README.md). Release steps are in
+[docs/releasing.md](docs/releasing.md).
 
 ## What CE doesn't include
 

@@ -38,10 +38,12 @@ export interface IEvergreenAppProps {
   onVisibleChange?: (visible: IEvergreenMessage[]) => void;
   /** Adds "Ask Copilot about this" to the detail drawer. */
   onAsk?: (m: IEvergreenMessage) => void;
+  /** Called when the detail drawer opens on a message or closes (undefined). */
+  onOpenChange?: (m: IEvergreenMessage | undefined) => void;
 }
 
 export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme, initialFilters, initialMessageId, extraControl, shareBaseUrl, teamsChannelUrl, readDeepLink = true,
-   openLink, onVisibleChange, onAsk }) => {
+   openLink, onVisibleChange, onAsk, onOpenChange }) => {
   ensureStyles();
   const doc = load.doc;
   const messages = doc.messages;
@@ -140,6 +142,7 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
   const groups = React.useMemo(() => groupMessages(visible, group, doc.services, doc.tabDefs), [visible, group, doc.services, doc.tabDefs]);
 
   const selected = selectedId ? messages.filter((m) => m.id === selectedId)[0] : undefined;
+  React.useEffect(() => { if (onOpenChange) onOpenChange(selected); }, [selected, onOpenChange]);
   const close = React.useCallback(() => setSelectedId(undefined), []);
   const openMsg = React.useCallback((id: string) => setSelectedId(id), []);
 

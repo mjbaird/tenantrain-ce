@@ -541,3 +541,160 @@ Describe 'The data file through SharePoint REST (Site Pages)' {
         $r2.Publication | Should -Be 'NotNeeded'
     }
 }
+
+Describe 'The data file through Microsoft Graph (TenantRainData)' {
+    BeforeAll {
+        $Site = 'https://contoso.sharepoint.com/sites/TenantRainCE'
+        $AppId = '11111111-2222-3333-4444-555555555555'
+        function Reply([int]$Code, $Obj) { [pscustomobject]@{ StatusCode = $Code; Text = $(if ($null -ne $Obj) { $Obj | ConvertTo-Json -Depth 8 } else { '' }) } }
+        # Graph stand-in: one site, one TenantRainData drive. $script:File = $null or @{ ETag; Body };
+        # $script:SiteDenied = $true answers site lookups with 403 (an identity granted only the file);
+        # $script:Perms holds grants; $script:BetaOnly makes v1.0 refuse permission calls.
+        function Use-FakeGraph {
+            Mock Invoke-EvergreenGraph {
+                $u = $Uri -replace '^https://graph\.microsoft\.com/(v1\.0|beta)/', ''
+                $isBeta = $Uri -match '/beta/'
+                if ($u -match '/permissions$') {
+                    if ($script:BetaOnly -and -not $isBeta) { return Reply 400 @{ error = @{ code = 'invalidRequest' } } }
+                    if ($Method -eq 'POST') { $script:Perms += , (ConvertFrom-Json $Body); $script:PermUri = $u; return Reply 201 @{ id = 'p1' } }
+                    return Reply 200 @{ value = @($script:Perms) }
+                }
+                if ($u -like 'sites/*' -and $script:SiteDenied) { return $(throw "Graph GET $Uri failed: HTTP 403") }
+                if ($u -like 'sites/contoso.sharepoint.com:/sites/TenantRainCE*') { return Reply 200 @{ id = 'site1' } }
+                if ($u -like 'sites/site1/drives*') {
+                    return Reply 200 @{ value = @(@{ id = 'drvPages'; name = 'Site Pages'; webUrl = "$Site/SitePages" },
+                                                  @{ id = 'drv1'; name = 'TenantRainData'; webUrl = "$Site/TenantRainData" }) }
+                }
+                if ($u -like 'shares/u!*') {
+                    if (-not $script:File) { return $(throw "Graph GET $Uri failed: HTTP 404") }
+                    return Reply 200 @{ id = 'item1'; parentReference = @{ driveId = 'drv1' } }
+                }
+                if ($u -like 'drives/drv1/list*') { return Reply 200 @{ id = 'list1' } }
+                if ($u -like 'drives/drv1/root:/evergreen.json:/content' -and $Method -eq 'PUT') {
+                    $script:File = @{ ETag = '"{I},1"'; Body = [Text.Encoding]::UTF8.GetString($Body) }
+                    return Reply 201 @{ id = 'item1' }
+                }
+                if ($u -like 'drives/drv1/root:/evergreen.json*') { if ($script:File) { return Reply 200 @{ id = 'item1' } } else { return Reply 404 $null } }
+                if ($u -like 'drives/drv1/items/item1/content' -and $Method -eq 'PUT') {
+                    if ($Headers['If-Match'] -and $Headers['If-Match'] -ne $script:File.ETag) { return Reply 412 $null }
+                    $script:File.Body = [Text.Encoding]::UTF8.GetString($Body); $script:File.ETag = '"{I},9"'
+                    return Reply 200 @{ id = 'item1' }
+                }
+                if ($u -like 'drives/drv1/items/item1/createUploadSession') {
+                    if ($Headers['If-Match'] -and $Headers['If-Match'] -ne $script:File.ETag) { return Reply 412 $null }
+                    $script:Upload = [Collections.Generic.List[byte]]::new()
+                    return Reply 200 @{ uploadUrl = 'https://upload.example/session1' }
+                }
+                if ($u -like 'drives/drv1/items/item1/content') { return [pscustomobject]@{ StatusCode = 200; Text = $script:File.Body } }
+                if ($u -like 'drives/drv1/items/item1*') { if ($script:File) { return Reply 200 @{ id = 'item1'; eTag = $script:File.ETag } } else { return Reply 404 $null } }
+                throw "Unexpected Graph call in test: $Method $Uri"
+            }
+            Mock Send-EvergreenUploadChunk {
+                $script:Upload.AddRange($Chunk)
+                $total = [int]($Range -replace '^.*/', '')
+                if ($script:Upload.Count -lt $total) { return [pscustomobject]@{ StatusCode = 202; Text = '{}' } }
+                $script:File.Body = [Text.Encoding]::UTF8.GetString($script:Upload.ToArray()); $script:File.ETag = '"{I},10"'
+                [pscustomobject]@{ StatusCode = 200; Text = '{"id":"item1"}' }
+            }
+        }
+        function New-Loc([string]$Id) { Get-EvergreenDataLocation -SiteUrl $Site -LibraryName 'TenantRainData' -FileName 'evergreen.json' -DataFileId $Id }
+    }
+    BeforeEach { $script:File = $null; $script:SiteDenied = $false; $script:Perms = @(); $script:BetaOnly = $false; $script:PermUri = $null; Use-FakeGraph }
+
+    It 'uses Graph for its own library and SharePoint REST for Site Pages' {
+        (New-Loc).Kind | Should -Be 'Graph'
+        (New-Loc).Url | Should -Be "$Site/TenantRainData/evergreen.json"
+        (Get-EvergreenDataLocation -SiteUrl $Site -LibraryName 'SitePages' -FileName 'evergreen.json').Kind | Should -Be 'SharePoint'
+    }
+    It 'takes -DataFileId as drive/item and rejects anything else' {
+        $l = New-Loc 'b!abc/01XYZ'
+        $l.DriveId | Should -Be 'b!abc'; $l.ItemId | Should -Be '01XYZ'; $l.Resolved | Should -BeTrue
+        { New-Loc 'nonsense' } | Should -Throw '*DataFileId*'
+    }
+    It 'ignores quotes passed through literally from a scheduled task' {
+        foreach ($id in "'b!abc/01XYZ'", '"b!abc/01XYZ"', " 'b!abc/01XYZ' ") {
+            $l = New-Loc $id
+            $l.DriveId | Should -Be 'b!abc'; $l.ItemId | Should -Be '01XYZ'
+        }
+    }
+    It 'encodes a URL for /shares as unpadded base64url' {
+        ConvertTo-EvergreenShareToken 'https://a/b?c' | Should -Be 'u!aHR0cHM6Ly9hL2I_Yw'
+    }
+    It 'reads a missing file as not existing, then creates it in the library' {
+        $l = New-Loc
+        (Read-EvergreenFile -Location $l).Exists | Should -BeFalse
+        Write-EvergreenFile -Location $l -Json '{"a":1}' | Should -BeTrue
+        $l.ItemId | Should -Be 'item1'
+        $script:File.Body | Should -Be '{"a":1}'
+    }
+    It 'reads eTag and content, and never needs publishing' {
+        $script:File = @{ ETag = '"{I},3"'; Body = '{"schemaVersion":1,"messages":[]}' }
+        $f = Read-EvergreenFile -Location (New-Loc)
+        $f.Exists | Should -BeTrue; $f.ETag | Should -Be '"{I},3"'; $f.NeedsPublish | Should -BeFalse
+        $f.Document.schemaVersion | Should -Be 1
+        Publish-EvergreenFile -Location (New-Loc) | Should -Be 'NotNeeded'
+    }
+    It 'replaces the file only if its eTag still matches (If-Match)' {
+        $script:File = @{ ETag = '"{I},3"'; Body = 'old' }
+        $l = New-Loc 'drv1/item1'
+        Write-EvergreenFile -Location $l -Json 'new' -ETag '"{I},3"' | Should -BeTrue
+        Write-EvergreenFile -Location $l -Json 'newer' -ETag '"{I},3"' | Should -BeFalse
+        $script:File.Body | Should -Be 'new'
+    }
+    It 'uploads a large file in chunks through an upload session, still conditional' {
+        $script:File = @{ ETag = '"{I},3"'; Body = 'old' }
+        $json = '{"pad":"' + ('x' * 5000) + '"}'
+        Write-EvergreenGraphFile -Location (New-Loc 'drv1/item1') -Json $json -ETag '"{I},3"' -SimpleUploadLimit 1000 -ChunkSize 2048 | Should -BeTrue
+        $script:File.Body | Should -Be $json
+        Should -Invoke Send-EvergreenUploadChunk -Times 3 -Exactly
+        Write-EvergreenGraphFile -Location (New-Loc 'drv1/item1') -Json $json -ETag '"stale"' -SimpleUploadLimit 1000 | Should -BeFalse
+    }
+    It 'with only the file granted: finds it through its URL instead of the site' {
+        $script:File = @{ ETag = '"{I},3"'; Body = '{"schemaVersion":1}' }
+        $script:SiteDenied = $true
+        $l = New-Loc
+        (Read-EvergreenFile -Location $l).Exists | Should -BeTrue
+        $l.DriveId | Should -Be 'drv1'; $l.ItemId | Should -Be 'item1'
+    }
+    It 'with only the file granted and no way to find it: says to pass -DataFileId' {
+        $script:SiteDenied = $true
+        { Read-EvergreenFile -Location (New-Loc) } | Should -Throw '*-DataFileId*'
+    }
+    It 'grants the app Write on the file only, once' {
+        $script:File = @{ ETag = '"{I},1"'; Body = '{}' }
+        $g = Grant-EvergreenSyncAccess -Location (New-Loc) -AppId $AppId
+        $g.Status | Should -Be 'Granted'; $g.Target | Should -Be "$Site/TenantRainData/evergreen.json"
+        $script:PermUri | Should -Be 'drives/drv1/items/item1/permissions'
+        $script:Perms[0].roles | Should -Be @('write')
+        $script:Perms[0].grantedTo.application.id | Should -Be $AppId
+        # Graph lists the grant back with grantedToV2; a second run leaves it alone.
+        $script:Perms = @([pscustomobject]@{ roles = @('write'); grantedToV2 = [pscustomobject]@{ application = [pscustomobject]@{ id = $AppId } } })
+        (Grant-EvergreenSyncAccess -Location (New-Loc) -AppId $AppId).Status | Should -Be 'AlreadyGranted'
+    }
+    It 'falls back to the beta endpoint when v1.0 refuses the grant' {
+        $script:File = @{ ETag = '"{I},1"'; Body = '{}' }; $script:BetaOnly = $true
+        (Grant-EvergreenSyncAccess -Location (New-Loc) -AppId $AppId).Status | Should -Be 'Granted'
+        Should -Invoke Invoke-EvergreenGraph -ParameterFilter { $Method -eq 'POST' -and $Uri -like 'https://graph.microsoft.com/beta/drives/drv1/items/item1/permissions' }
+    }
+    It 'can grant the whole library instead' {
+        $script:File = @{ ETag = '"{I},1"'; Body = '{}' }
+        $g = Grant-EvergreenSyncAccess -Location (New-Loc) -AppId $AppId -Scope Library
+        $g.Target | Should -Be "$Site/TenantRainData"
+        $script:PermUri | Should -Be 'sites/site1/lists/list1/permissions'
+    }
+    It 'refuses a file grant before the file exists, and for Site Pages' {
+        { Grant-EvergreenSyncAccess -Location (New-Loc) -AppId $AppId } | Should -Throw "*doesn't exist yet*"
+        $pages = Get-EvergreenDataLocation -SiteUrl $Site -LibraryName 'SitePages' -FileName 'evergreen.json'
+        { Grant-EvergreenSyncAccess -Location $pages -AppId $AppId } | Should -Throw '*-SyncScope Site*'
+    }
+    It 'end to end: create, then an unchanged sync writes nothing' {
+        Mock Get-EvergreenMessageList { @() }
+        Mock Get-EvergreenMessageIndex { @() }
+        $r = Sync-Evergreen -SiteUrl $Site -LibraryName 'TenantRainData' -FileName 'evergreen.json' -DaysBack 90 -NowUtc ([datetime]'2026-12-01')
+        $r.Status | Should -Be 'Created'; $r.Publication | Should -Be 'NotNeeded'
+        $r.Location | Should -Be "$Site/TenantRainData/evergreen.json"
+        $r2 = Sync-Evergreen -SiteUrl $Site -LibraryName 'TenantRainData' -FileName 'evergreen.json' -DaysBack 90 -NowUtc ([datetime]'2026-12-01') -DataFileId 'drv1/item1'
+        $r2.Status | Should -Be 'Unchanged'
+        Should -Invoke Invoke-EvergreenGraph -Times 1 -Exactly -ParameterFilter { $Method -eq 'PUT' }
+    }
+}
