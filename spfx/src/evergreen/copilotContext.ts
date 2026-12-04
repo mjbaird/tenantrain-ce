@@ -51,15 +51,21 @@ export function contextText(src: IContextSource, visible: IEvergreenMessage[], o
   return parts.join('\n');
 }
 
-/** The follow-up "Ask Copilot" sends. Names the message so the answer is right even without context. */
+/**
+ * The follow-up "Ask Copilot" sends: the request, then the message's full text. The text has to be
+ * in the message itself. Copilot passes screen context only with the user's next message, and a
+ * block marked for the assistant alone didn't reach Truffle, which then looked the message up
+ * again and got only the card. It also says not to look it up.
+ */
 export function askPrompt(m: IEvergreenMessage): string {
-  return `Summarize ${m.id} ("${m.title}") from the Evergreen detail panel: what is changing, who is affected, and what we need to do` +
-    (m.actionRequired ? ` before ${localDate(m.actionRequired)}` : '') + '.';
+  return `Summarize ${m.id} ("${m.title}") using the message text below: what is changing, who is affected, and what we need to do` +
+    (m.actionRequired ? ` before ${localDate(m.actionRequired)}` : '') + `. I'm already looking at it in Evergreen, so no need to look it up again.` +
+    `\n\n${askFactsText(m)}`;
 }
 
-/** The text block "Ask Copilot" sends with its prompt, so the answer never depends on screen context. */
+/** The message's text as it goes into the follow-up. */
 export function askFactsText(m: IEvergreenMessage): string {
-  return `Full text of ${m.id} from the Evergreen detail panel:\n${messageFacts(m)}`;
+  return `Message text from Evergreen:\n${messageFacts(m)}`;
 }
 
 interface IPendingAsk { id: string; at: number }

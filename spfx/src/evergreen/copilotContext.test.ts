@@ -40,12 +40,18 @@ describe('askPrompt', () => {
     expect(p).toContain('Title MC5');
     expect(p).toContain('before');
   });
+  it('includes the message text and says not to look it up again', () => {
+    const p = askPrompt(msg('MC5'));
+    expect(p).toContain('Message text from Evergreen:');
+    expect(p).toContain('Body of MC5');
+    expect(p).toMatch(/no need to look it up/);
+  });
 });
 
 describe('askFactsText', () => {
-  it('carries the full text of the message, labelled for Truffle', () => {
+  it('carries the full text of the message, under the label Truffle looks for', () => {
     const t = askFactsText(msg('MC5', { actionRequired: '2027-01-15T00:00:00Z' }));
-    expect(t).toMatch(/^Full text of MC5 from the Evergreen detail panel:/);
+    expect(t).toMatch(/^Message text from Evergreen:/);
     expect(t).toContain('Body of MC5');
     expect(t).toContain('Act by:');
   });
