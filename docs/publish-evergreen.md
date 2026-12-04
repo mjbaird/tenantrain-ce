@@ -1,12 +1,11 @@
 # Publish-Evergreen.ps1
 
 Installs Evergreen (TenantRain CE) and keeps `evergreen.json` current **by editing it in place** in a
-SharePoint library. Nothing is written to local disk, so the scheduled run works anywhere:
+SharePoint (in the site's Site Pages library). Nothing is written to local disk, so the scheduled run works anywhere:
 Azure Automation, Azure Functions, a GitHub Actions runner, or your own machine.
 
-> **Status:** v0.1.0. The offline path and all sync logic are covered by tests in CI (Graph and
-> SharePoint mocked). It has **not yet been run against a live tenant**; expect rough edges in
-> `-Install` until it has.
+> **Status:** v0.2.4. `-Install` and interactive syncs are tested on a live tenant, and all sync logic is covered by
+> tests in CI with Graph and SharePoint mocked.
 
 ## Try it with no tenant
 

@@ -43,7 +43,7 @@ Both rules follow from two requirements:
 | `totalMessages` | ✔ | int | `= messages.length` |
 | `majorCount` | ✔ | int | Messages with `isMajor` |
 | `servicesCount` | ✔ | int | `= services.length` |
-| `generator` | | string | e.g. `Publish-Evergreen.ps1 0.1.0` |
+| `generator` | | string | e.g. `Publish-Evergreen.ps1 0.2.4` |
 | `sample` | | bool | `true` for synthetic data; readers may show a "Sample data" badge |
 | `generatedDisplay` | | string | Suite legacy. Readers should format `generated` themselves |
 
