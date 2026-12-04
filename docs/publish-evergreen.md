@@ -77,11 +77,83 @@ For a demo without real data, add `-UseSampleData` to publish the sample instead
 Message Center changes a few times a day, so **hourly** is plenty. A run with no changes makes
 about 10 light Graph calls and **doesn't write the file** (no version-history growth).
 
-### Option A — Azure Automation with a managed identity (no secrets)
+An unattended run can't sign in as you, so it needs its own identity with **application** permissions:
 
-1. Create an Automation account and turn on its **system-assigned managed identity**.
-2. Give the identity its application permissions: Graph's `ServiceMessage.Read.All` and SharePoint's `Sites.Selected`.
-   Managed identities have no consent screen, so assign the roles with Microsoft Graph PowerShell:
+| Permission | API | Why |
+|---|---|---|
+| `ServiceMessage.Read.All` | Microsoft Graph | Read Message Center |
+| `Sites.Selected` | SharePoint | Read and write files, but only on sites it's explicitly granted |
+
+`Sites.Selected` alone gives access to nothing. `-Install -SyncAppId <id>` grants the identity **Write on the
+TenantRain CE site only**. Re-running `-Install` with it is safe: everything that already exists is left as it is.
+
+Pick the option that fits where it will run:
+
+| | Identity | Runs on | Secrets to manage |
+|---|---|---|---|
+| **A. Certificate** | App registration + certificate | Any machine: Windows Task Scheduler, a server, a CI runner | A certificate (renew before it expires) |
+| **B. Managed identity** | Azure Automation account's identity | Azure Automation | None |
+
+Option A is the quickest to try, and you can test it from your own machine before scheduling anything.
+
+### Option A: app registration with a certificate
+
+**1. Create the app.** This creates the app registration, makes a self-signed certificate, puts it in your
+certificate store, and opens the admin consent prompt:
+
+```powershell
+Register-PnPAzureADApp -ApplicationName 'TenantRain CE sync' -Tenant contoso.onmicrosoft.com `
+  -Store CurrentUser -GraphApplicationPermissions 'ServiceMessage.Read.All' `
+  -SharePointApplicationPermissions 'Sites.Selected' -Interactive
+```
+
+Keep the **client ID** (`AzureAppId/ClientId`) and **certificate thumbprint** it prints; it also saves `.pfx` and
+`.cer` files in the current folder. Accept the consent prompt, or later choose **Grant admin consent** under the
+app's **API permissions** in the Entra admin center. The cmdlet is also called `Register-PnPEntraIDApp`.
+
+**2. Grant it the site.** Run the install again with your setup app and the new client ID:
+
+```powershell
+./scripts/Publish-Evergreen.ps1 -Install -Tenant contoso -ClientId <setup-app-id> -SyncAppId <sync-app-id>
+```
+
+It prints `Granted TenantRain CE sync (...) Write on https://contoso.sharepoint.com/sites/TenantRainCE`.
+
+**3. Test it from your machine.** This is exactly what the schedule will run:
+
+```powershell
+./scripts/Publish-Evergreen.ps1 -Tenant contoso -ClientId <sync-app-id> -Thumbprint <thumbprint>
+```
+
+Expect `Status : Unchanged` (or `Updated`, if Message Center changed since your last run) and
+`Publication : NotNeeded` or `Published`. If it fails, see [Troubleshooting](#troubleshooting). Outside Windows, use
+`-CertificatePath ./TenantRain CE sync.pfx -CertificatePassword (Read-Host -AsSecureString)` instead of
+`-Thumbprint`.
+
+**4. Schedule it.** On Windows, as the same user whose certificate store holds the certificate:
+
+```powershell
+$script = (Resolve-Path ./scripts/Publish-Evergreen.ps1).Path
+$action = New-ScheduledTaskAction -Execute 'pwsh.exe' `
+  -Argument "-NoProfile -NonInteractive -File `"$script`" -Tenant contoso -ClientId <sync-app-id> -Thumbprint <thumbprint>"
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1)
+Register-ScheduledTask -TaskName 'TenantRain CE - Evergreen sync' -Action $action -Trigger $trigger `
+  -User $env:USERNAME -Password (Read-Host 'Your Windows password')
+```
+
+Storing your Windows password lets the task run while you're signed out. Check it in **Task Scheduler**: the
+*Last Run Result* should be `0x0`. The certificate never leaves your machine, and the app can only read Message
+Center and write to the one site.
+
+The certificate `Register-PnPAzureADApp` makes is valid for a year by default. Before it expires, make a new one,
+upload it to the app (**Certificates & secrets**), and update the thumbprint in the task.
+
+### Option B: Azure Automation with a managed identity (no secrets)
+
+1. In the Azure portal, create an **Automation account**. Under **Identity**, turn on the **system-assigned**
+   managed identity.
+2. Give the identity its application permissions. Managed identities have no consent screen, so assign them with
+   Microsoft Graph PowerShell (as a Global Administrator or Privileged Role Administrator):
 
    ```powershell
    Connect-MgGraph -Scopes 'AppRoleAssignment.ReadWrite.All', 'Application.Read.All'
@@ -95,24 +167,17 @@ about 10 light Graph calls and **doesn't write the file** (no version-history gr
        $id = ($sp.AppRoles | Where-Object Value -eq $roles[$api]).Id
        New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $sp.Id -AppRoleId $id
    }
-   $mi.AppId   # use as -SyncAppId in the install
+   $mi.AppId   # the identity's client ID
    ```
 
-3. Create a **PowerShell 7.4** runtime environment and add **PnP.PowerShell** from the gallery.
-4. Create a runbook from `Publish-Evergreen.ps1` and schedule it hourly with parameters
-   `Tenant = contoso`, `ManagedIdentity = true`.
-
-### Option B — app registration with a certificate (any scheduler)
-
-Register an app with **application** permissions `ServiceMessage.Read.All` (Microsoft Graph) and `Sites.Selected`
-(SharePoint), with admin consent, upload a certificate, and pass its ID as `-SyncAppId` in the install. Then:
-
-```powershell
-./scripts/Publish-Evergreen.ps1 -Tenant contoso -ClientId <app-id> `
-  -CertificatePath ./evergreen.pfx -CertificatePassword (Read-Host -AsSecureString)
-```
-
-On Windows, `-Thumbprint` uses the certificate store instead of a file.
+3. Grant it the site: `./scripts/Publish-Evergreen.ps1 -Install -Tenant contoso -ClientId <setup-app-id> -SyncAppId <identity-client-id>`.
+4. In the Automation account, under **Runtime Environments**, create one with **PowerShell 7.4** and add
+   **PnP.PowerShell** from the gallery.
+5. Under **Runbooks**, create a PowerShell runbook on that runtime environment and paste in `Publish-Evergreen.ps1`.
+   **Publish** it.
+6. **Start** it once with parameters `TENANT = contoso` and `MANAGEDIDENTITY = True`. The job's **Output** tab
+   should show the summary (`Status`, `Total`, `Publication`). The first run can take a minute while the module loads.
+7. Under **Schedules**, add an hourly schedule and link it to the runbook with the same parameters.
 
 ## How a sync works
 
@@ -170,9 +235,13 @@ without writing.
 
 | Symptom | Likely cause |
 |---|---|
-| `Graph GET .../serviceAnnouncement/messages failed: HTTP 403` | The identity lacks `ServiceMessage.Read.All`, or (delegated) your account can't read Message Center |
-| `SharePoint ... failed: HTTP 401/403` | The identity can't write to the site. App-only: it needs SharePoint's `Sites.Selected` permission *and* the site grant (`-Install -SyncAppId <id>`) |
-| `Library 'Evergreen' not found` | Run `-Install` first, or pass `-LibraryName` |
+| `Graph GET .../serviceAnnouncement/messages failed: HTTP 403` | The identity lacks `ServiceMessage.Read.All`. App-only: it must be an **application** permission with **admin consent** granted. Delegated: your account also needs a role that can read Message Center |
+| `SharePoint ... failed: HTTP 401/403` | The identity can't write to the site. App-only: it needs SharePoint's `Sites.Selected` application permission with admin consent, *and* the site grant (`-Install -SyncAppId <id>`) |
+| `Publication : Draft` (with a warning) | The file was written but couldn't be published as a major version, so only site editors see the new data. The identity needs Write on the site, which `-SyncAppId` grants |
+| `AADSTS700027` or another certificate error when connecting | The certificate in use isn't the one uploaded to the app, or it expired. Check the thumbprint under the app's **Certificates & secrets** |
+| Scheduled task's *Last Run Result* isn't `0x0` | Run the task's command yourself in `pwsh` to see the error. Check the task runs as the user whose certificate store holds the certificate |
+| Azure Automation job: `PnP.PowerShell is required` | The runbook isn't on the runtime environment with PnP.PowerShell, or the module is still importing |
+| `Library '...' not found` | Only with a custom `-LibraryName`: run `-Install` with it first |
 | `Interactive sign-in needs -ClientId` | Register an app (step 1) and pass its client ID |
 | Warning `changed while syncing` | Another run wrote the file at the same time; it retries automatically |
 

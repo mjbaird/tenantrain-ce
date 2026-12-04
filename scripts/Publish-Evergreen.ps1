@@ -86,9 +86,13 @@
     ./Publish-Evergreen.ps1 -Tenant contoso -ManagedIdentity
     Scheduled sync from Azure Automation.
 
+.EXAMPLE
+    ./Publish-Evergreen.ps1 -Tenant contoso -ClientId <sync-app-id> -Thumbprint <thumbprint>
+    Scheduled sync with an app registration and a certificate (e.g. from Windows Task Scheduler).
+
 .OUTPUTS
     A summary object: Status (Created | Updated | Unchanged | WrittenToFile), Added, Updated,
-    Removed, Total, Location.
+    Removed, Total, Location, Publication (Published | NotNeeded | Draft).
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
     Justification = 'Coloured progress for people running -Install interactively; the summary object is the script output.')]
@@ -461,7 +465,8 @@ function Invoke-EvergreenGraph {
             continue
         }
         if ($code -ge 400 -and $code -notin $AllowStatus) {
-            throw "Graph $Method $Uri failed: HTTP $code $($resp.Content)"
+            $hint = if ($code -in 401, 403) { ' (the identity needs ServiceMessage.Read.All; app-only sign-in needs it as an application permission with admin consent - see docs/publish-evergreen.md)' } else { '' }
+            throw "Graph $Method $Uri failed: HTTP $code$hint $($resp.Content)"
         }
         $text = if ($resp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
         return [pscustomobject]@{ StatusCode = $code; Headers = $resp.Headers; Text = $text }
