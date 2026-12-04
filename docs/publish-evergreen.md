@@ -156,7 +156,8 @@ Register-ScheduledTask -TaskName 'TenantRain CE - Evergreen sync' -Action $actio
 
 Use the full path to `pwsh.exe`. With just `pwsh.exe` the task fails to start with *Launch Failure*, error
 value `2147942402` (file not found). If `C:\Program Files\PowerShell\7\pwsh.exe` doesn't exist, PowerShell 7 came
-from the Microsoft Store, whose `pwsh` a task can't start: install it machine-wide with
+from the Microsoft Store, whose `pwsh` a task can't start. Uninstall the Store version (the machine-wide
+install fails with `0x80070005` while it's there), then, as administrator:
 `winget install Microsoft.PowerShell --source winget --scope machine`.
 
 Storing your Windows password lets the task run while you're signed out. Check it in **Task Scheduler**: the
