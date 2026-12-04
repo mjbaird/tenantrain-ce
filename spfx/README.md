@@ -26,7 +26,8 @@ No SharePoint lists. Preferences (theme, grouping, sort, rail state, seen messag
 The web part looks for `evergreen.json` (written by [`Publish-Evergreen.ps1`](../scripts/)) in this order:
 
 1. **Data file URL** in the web part settings, if set. It can be a full URL, a server-relative URL (`/sites/...`) or a path relative to the current site.
-2. **`/sites/TenantRainCE/SitePages/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
+2. **`/sites/TenantRainCE/TenantRainData/evergreen.json`** on the current tenant. The tenant address is filled in at runtime, so the package contains no tenant URL.
+   Then `/sites/TenantRainCE/SitePages/evergreen.json`, where 0.2.4 and earlier kept it, until `-Install` has moved it.
 3. **The bundled sample**, with a notice explaining what to do.
 
 The file is read with the signed-in user's permissions, so a user who can't read the Evergreen site sees the sample plus the notice.
@@ -82,7 +83,7 @@ which fails the build unless the `.sppkg` holds exactly one agent package named 
 
 **Releasing a new package** (full steps in [docs/releasing.md](../docs/releasing.md)): the agent's version moves in lockstep with the solution. Raise the third part of the
 solution version in `config/package-solution.json` (both places, keeping the fourth part at 0), then set `version` in
-`copilot/manifest.json` to the same first three parts: solution `0.2.4.0` → agent `0.2.4`. `check-package.mjs` fails the
+`copilot/manifest.json` to the same first three parts: solution `0.2.5.0` → agent `0.2.5`. `check-package.mjs` fails the
 build if they don't match. This matters even when the agent didn't change: **Sync to Teams** refuses an agent version
 Teams already has, and the whole sync fails. Then upload the new `.sppkg` and use **Sync to Teams** again, so SharePoint
 republishes the agent as an update.

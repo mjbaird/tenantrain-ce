@@ -8,6 +8,6 @@ TenantRain CE runs entirely inside your Microsoft 365 tenant: it has no servers 
 reporting include:
 
 - message content that can run script in the web part or Copilot component (message bodies are sanitized)
-- the script granting more access than documented (it should only need Graph's `ServiceMessage.Read.All`, and Write on
-  its own site through SharePoint's `Sites.Selected`)
+- the script granting more access than documented (the scheduled sync should only need Graph's
+  `ServiceMessage.Read.All`, and Write on its one data file through `Files.SelectedOperations.Selected`)
 - anything that could expose Message Center data beyond the site's readers

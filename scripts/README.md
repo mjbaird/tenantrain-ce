@@ -1,12 +1,12 @@
 # scripts
 
 **`Publish-Evergreen.ps1`** installs Evergreen (TenantRain CE) and keeps `evergreen.json` current by
-editing it in place in the site's Site Pages library. No local files, so it's schedule-friendly.
+editing it in place in the site's TenantRainData library. No local files, so it's schedule-friendly.
 
 ```powershell
 ./Publish-Evergreen.ps1 -UseSampleData -OutFile ./evergreen.json             # try it, no tenant
 ./Publish-Evergreen.ps1 -Install -Tenant contoso -ClientId <app-id> ...      # one-time setup
-./Publish-Evergreen.ps1 -Tenant contoso -ManagedIdentity                     # scheduled sync
+./Publish-Evergreen.ps1 -Tenant contoso -ManagedIdentity -DataFileId <id>    # scheduled sync
 ```
 
 Full guide: [`../docs/publish-evergreen.md`](../docs/publish-evergreen.md).

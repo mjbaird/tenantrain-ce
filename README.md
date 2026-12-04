@@ -17,7 +17,7 @@ and what's broken, in Microsoft 365."*
 
 The rest of this README covers **Evergreen**.
 
-> **Status:** v0.2.4, in use on a live tenant. See the [roadmap](docs/roadmap.md) for what's next.
+> **Status:** v0.2.5, in use on a live tenant. See the [roadmap](docs/roadmap.md) for what's next.
 
 ## Screenshots
 
@@ -46,7 +46,7 @@ All screenshots use the synthetic sample data.
 Microsoft Graph (Message Center)
         │   Publish-Evergreen.ps1 (scheduled)
         ▼   read → merge changes in memory → write back
-/sites/TenantRainCE/SitePages/evergreen.json
+/sites/TenantRainCE/TenantRainData/evergreen.json
         │
         ├──► SPFx web part (SharePoint page)
         └──► Copilot component (Microsoft 365 Copilot)

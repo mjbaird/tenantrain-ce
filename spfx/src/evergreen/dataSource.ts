@@ -1,12 +1,16 @@
-// Finds and loads evergreen.json. Lookup order (docs/plan.md, "Data location"):
+// Finds and loads evergreen.json. Lookup order (docs/roadmap.md, "Convention, not configuration"):
 //   1. an explicit dataUrl (web part property / Copilot tool argument)
-//   2. the convention path /sites/TenantRainCE/SitePages/evergreen.json on this tenant
-//   3. the bundled sample, with a "not configured" notice
+//   2. the convention path /sites/TenantRainCE/TenantRainData/evergreen.json on this tenant
+//   3. the location before 0.2.5, /sites/TenantRainCE/SitePages/evergreen.json, until -Install has moved it
+//   4. the bundled sample, with a "not configured" notice
 // The tenant origin comes from the host at runtime, so the package holds no tenant URL.
 
 import { type IEvergreenDocument, isEvergreenDocument } from './contract';
 
-export const CONVENTION_PATH: string = '/sites/TenantRainCE/SitePages/evergreen.json';
+export const CONVENTION_PATH: string = '/sites/TenantRainCE/TenantRainData/evergreen.json';
+
+/** Where the data file lived before 0.2.5; still read so sites keep working until -Install is re-run. */
+export const LEGACY_PATH: string = '/sites/TenantRainCE/SitePages/evergreen.json';
 
 /** The Evergreen page Publish-Evergreen.ps1 -Install creates; shared links from Copilot point here. */
 export const DASHBOARD_PAGE_PATH: string = '/sites/TenantRainCE/SitePages/evergreen.aspx';
@@ -37,8 +41,10 @@ export function candidateUrls(configured: string | undefined, origin: string, we
   { url: string; source: DataSource }[] {
   const out: { url: string; source: DataSource }[] = [];
   if (configured && configured.trim()) out.push({ url: resolveUrl(configured, origin, webUrl), source: 'configured' });
-  const conv = resolveUrl(CONVENTION_PATH, origin, webUrl);
-  if (!out.some((c) => c.url.toLowerCase() === conv.toLowerCase())) out.push({ url: conv, source: 'convention' });
+  for (const path of [CONVENTION_PATH, LEGACY_PATH]) {
+    const conv = resolveUrl(path, origin, webUrl);
+    if (!out.some((c) => c.url.toLowerCase() === conv.toLowerCase())) out.push({ url: conv, source: 'convention' });
+  }
   return out;
 }
 

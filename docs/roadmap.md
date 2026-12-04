@@ -7,11 +7,11 @@ Ideas and requests are welcome: open an issue.
 
 ## Now: Evergreen (Message Center)
 
-Released as v0.2.4.
+Released as v0.2.5.
 
 | Piece | |
 |---|---|
-| [`Publish-Evergreen.ps1`](publish-evergreen.md) | Installs the site and page, and keeps `SitePages/evergreen.json` current by editing it in place. Runs interactively or on a schedule (managed identity or certificate) |
+| [`Publish-Evergreen.ps1`](publish-evergreen.md) | Installs the site and page, and keeps `TenantRainData/evergreen.json` current by editing it in place. Runs interactively or on a schedule (managed identity or certificate), with access to that one file only |
 | Evergreen web part | Full-page Message Center dashboard: services, categories, search, sort, detail panel, sharing, light and dark themes, "new since your last visit" |
 | Evergreen Copilot component | The same dashboard inside Microsoft 365 Copilot, as a summary card or full screen, with *Ask Copilot about this* |
 | Truffle | The declarative agent that ties it together |
@@ -42,7 +42,7 @@ These shape everything above, so changes to them need a good reason.
 
 No tenant-wide settings and no per-tenant changes to the `.sppkg`.
 
-- The data file lives at a fixed **server-relative** path, `/sites/TenantRainCE/SitePages/evergreen.json`, and the
+- The data file lives at a fixed **server-relative** path, `/sites/TenantRainCE/TenantRainData/evergreen.json`, and the
   dashboard page at `/sites/TenantRainCE/SitePages/evergreen.aspx`. `-Install` creates the site, which is what makes
   the convention reliable.
 - The tenant's address is worked out at runtime, so the package never contains a tenant name.
@@ -57,10 +57,16 @@ No tenant-wide settings and no per-tenant changes to the `.sppkg`.
 
 ### Edit the data file in place
 
-The scheduled sync reads `evergreen.json` from SharePoint into memory with its ETag, merges Message Center changes,
+The scheduled sync reads `evergreen.json` from SharePoint into memory with its eTag, merges Message Center changes,
 skips the write when nothing changed, and writes back with `If-Match`. Nothing touches a local disk, so it runs
-anywhere. The file lives in Site Pages, which every site has, and each write is published as a major version so
-readers see it.
+anywhere.
+
+### Least privilege for the scheduled sync
+
+The data file has its own library, `TenantRainData`, which keeps no drafts, so readers see every write at once. The
+scheduled identity gets two Microsoft Graph permissions: read Message Center, and Write on **that one file**
+(`Files.SelectedOperations.Selected`). It can't reach pages, other files or other sites. Pulse's data will live in
+the same library, with its own file grant.
 
 ### Message Center visibility is a choice
 
