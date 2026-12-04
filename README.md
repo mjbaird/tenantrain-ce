@@ -17,7 +17,7 @@ and what's broken, in Microsoft 365."*
 
 The rest of this README covers **Evergreen**.
 
-> **Status:** v0.2.5, in use on a live tenant. See the [roadmap](docs/roadmap.md) for what's next.
+> **Status:** v0.2.7, in use on a live tenant. See the [roadmap](docs/roadmap.md) for what's next.
 
 ## Screenshots
 

@@ -4,9 +4,9 @@ Installs Evergreen (TenantRain CE) and keeps `evergreen.json` current **by editi
 site's `TenantRainData` library. Nothing is written to local disk, so the scheduled run works anywhere: Azure
 Automation, Azure Functions, a GitHub Actions runner, or your own machine.
 
-> **Status:** v0.2.5. `-Install` and interactive syncs are tested on a live tenant, and all sync logic is covered by
-> tests in CI with Graph and SharePoint mocked. The file-only grant for scheduled runs is new in 0.2.5 and not yet
-> confirmed on a tenant.
+> **Status:** v0.2.7. `-Install`, interactive syncs and a scheduled run with a certificate and the file-only grant
+> are tested on a live tenant, and all sync logic is covered by tests in CI with Graph and SharePoint mocked. The
+> managed identity route (Option B) is not yet confirmed on a tenant.
 
 ## Try it with no tenant
 

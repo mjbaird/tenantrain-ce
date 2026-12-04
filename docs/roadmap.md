@@ -7,7 +7,7 @@ Ideas and requests are welcome: open an issue.
 
 ## Now: Evergreen (Message Center)
 
-Released as v0.2.5.
+Released as v0.2.7.
 
 | Piece | |
 |---|---|
