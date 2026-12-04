@@ -146,18 +146,24 @@ Expect `Status : Unchanged` (or `Updated`, if Message Center changed since your 
 
 ```powershell
 $script = (Resolve-Path ./scripts/Publish-Evergreen.ps1).Path
-$action = New-ScheduledTaskAction -Execute 'pwsh.exe' `
+$pwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'   # full path: tasks don't search PATH
+$action = New-ScheduledTaskAction -Execute $pwsh -WorkingDirectory (Split-Path $script) `
   -Argument "-NoProfile -NonInteractive -File `"$script`" -Tenant contoso -ClientId <sync-app-id> -Thumbprint <thumbprint> -DataFileId <id>"
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1)
 Register-ScheduledTask -TaskName 'TenantRain CE - Evergreen sync' -Action $action -Trigger $trigger `
   -User $env:USERNAME -Password (Read-Host 'Your Windows password')
 ```
 
+Use the full path to `pwsh.exe`. With just `pwsh.exe` the task fails to start with *Launch Failure*, error
+value `2147942402` (file not found). If `C:\Program Files\PowerShell\7\pwsh.exe` doesn't exist, PowerShell 7 came
+from the Microsoft Store, whose `pwsh` a task can't start: install it machine-wide with
+`winget install Microsoft.PowerShell --source winget --scope machine`.
+
 Storing your Windows password lets the task run while you're signed out. Check it in **Task Scheduler**: the
 *Last Run Result* should be `0x0`. The certificate never leaves your machine, and the app can only read Message
 Center and write that one file.
 
-The certificate `Register-PnPEntraIDApp` makes is valid for a year by default. Before it expires, make a new one,
+The certificate `Register-PnPEntraIDApp` makes is valid for 10 years by default (`-ValidYears` changes it). Before it expires, make a new one,
 upload it to the app (**Certificates & secrets**), and update the thumbprint in the task.
 
 ### Option B: Azure Automation with a managed identity (no secrets)
@@ -286,6 +292,7 @@ without writing.
 | Azure Automation job: `PnP.PowerShell is required` | The runbook isn't on the runtime environment with PnP.PowerShell, or the module is still importing |
 | `Library '...' not found` | Run `-Install` first (it creates `TenantRainData`), or pass `-LibraryName` |
 | `Interactive sign-in needs -ClientId` | Register an app (step 1) and pass its client ID |
+| Task Scheduler: *Launch Failure*, error value `2147942402` | The task can't find `pwsh.exe`. Use its full path, e.g. `C:\Program Files\PowerShell\7\pwsh.exe` (see Option A, step 4) |
 | Warning `changed while syncing` | Another run wrote the file at the same time; it retries automatically |
 
 ## Keeping the data file in Site Pages
