@@ -679,7 +679,8 @@ function Get-EvergreenDataLocation {
     $site = $SiteUrl.TrimEnd('/')
     $driveId = $null; $itemId = $null
     if ($DataFileId) {
-        $parts = $DataFileId.Trim() -split '/'
+        # Quotes typed into a scheduled task's arguments reach -File literally: ignore them.
+        $parts = $DataFileId.Trim().Trim("'", '"').Trim() -split '/'
         if ($parts.Count -ne 2 -or -not $parts[0] -or -not $parts[1]) {
             throw "-DataFileId must look like '<drive id>/<item id>', as printed by -Install. Got '$DataFileId'."
         }

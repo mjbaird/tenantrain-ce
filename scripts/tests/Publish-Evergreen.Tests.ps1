@@ -611,6 +611,12 @@ Describe 'The data file through Microsoft Graph (TenantRainData)' {
         $l.DriveId | Should -Be 'b!abc'; $l.ItemId | Should -Be '01XYZ'; $l.Resolved | Should -BeTrue
         { New-Loc 'nonsense' } | Should -Throw '*DataFileId*'
     }
+    It 'ignores quotes passed through literally from a scheduled task' {
+        foreach ($id in "'b!abc/01XYZ'", '"b!abc/01XYZ"', " 'b!abc/01XYZ' ") {
+            $l = New-Loc $id
+            $l.DriveId | Should -Be 'b!abc'; $l.ItemId | Should -Be '01XYZ'
+        }
+    }
     It 'encodes a URL for /shares as unpadded base64url' {
         ConvertTo-EvergreenShareToken 'https://a/b?c' | Should -Be 'u!aHR0cHM6Ly9hL2I_Yw'
     }
