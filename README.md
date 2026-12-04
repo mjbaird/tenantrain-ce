@@ -55,6 +55,18 @@ Microsoft Graph (Message Center)
 No SharePoint lists and no tenant-wide settings are required. Your personal preferences
 (theme, "new since last visit") are stored in your browser.
 
+## Get started
+
+1. Download `tenantrain-ce.sppkg` and `Publish-Evergreen.ps1` from the
+   [latest release](https://github.com/mjbaird/tenantrain-ce/releases/latest).
+2. Upload the package to your tenant app catalog, enable it, and choose **Sync to Teams** so Truffle appears in
+   Copilot.
+3. Run `Publish-Evergreen.ps1 -Install` to create the site, page and data file, then schedule the sync. Both are in
+   [docs/publish-evergreen.md](docs/publish-evergreen.md).
+
+To build the package yourself, see [spfx/README.md](spfx/README.md). Release steps are in
+[docs/releasing.md](docs/releasing.md).
+
 ## What CE doesn't include
 
 TenantRain CE is intentionally simple. Review tracking, service owners and assignments, Planner

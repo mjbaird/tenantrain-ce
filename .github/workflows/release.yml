@@ -1,0 +1,45 @@
+# Publishing a GitHub Release builds the package from the release's tag and attaches it.
+# Steps: docs/releasing.md. The tag must be vX.Y.Z and match every version in the repo
+# (tools/check-versions.mjs), or the release gets no files and this run fails.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write   # attach files to the release
+
+jobs:
+  package:
+    name: Build and attach the release files
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: spfx/package-lock.json
+      - name: Tag matches every version in the repo
+        run: node tools/check-versions.mjs "$TAG"
+      - name: Contract checks
+        run: npm test && npm run check
+      - name: Build the SPFx package
+        working-directory: spfx
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Attach files to the release
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cp spfx/sharepoint/solution/tenantrain-ce.sppkg "$RUNNER_TEMP/release/"
+          cp scripts/Publish-Evergreen.ps1 "$RUNNER_TEMP/release/"
+          cp samples/evergreen.sample.json "$RUNNER_TEMP/release/"
+          (cd "$RUNNER_TEMP/release" && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release upload "$TAG" "$RUNNER_TEMP"/release/* --clobber --repo "$GITHUB_REPOSITORY"

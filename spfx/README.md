@@ -80,7 +80,7 @@ earlier builds (for example, under an old agent name) would ride along. It finis
 which fails the build unless the `.sppkg` holds exactly one agent package named after the agent in
 `config/copilot-agent.json`, with a version matching the solution's (see below).
 
-**Releasing a new package:** the agent's version moves in lockstep with the solution. Raise the third part of the
+**Releasing a new package** (full steps in [docs/releasing.md](../docs/releasing.md)): the agent's version moves in lockstep with the solution. Raise the third part of the
 solution version in `config/package-solution.json` (both places, keeping the fourth part at 0), then set `version` in
 `copilot/manifest.json` to the same first three parts: solution `0.2.4.0` → agent `0.2.4`. `check-package.mjs` fails the
 build if they don't match. This matters even when the agent didn't change: **Sync to Teams** refuses an agent version

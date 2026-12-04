@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: One version everywhere (package, agent, script)
+        run: node tools/check-versions.mjs
       - name: Unit tests (tag rules, aggregates, invariants)
         run: npm test
       - name: Sample and Graph fixture are up to date with the builder
