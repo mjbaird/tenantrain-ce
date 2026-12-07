@@ -24,10 +24,10 @@ Evergreen needs **no SharePoint lists**. Per-person settings (theme, last visit)
 - **Pulse:** Microsoft 365 service health (incidents and advisories) as a second dashboard and page on the same site,
   with Truffle answering "what's broken?" as well as "what's changing?".
 - **A home page** for `/sites/TenantRainCE` linking the dashboards.
-- **Standalone HTML dashboards:** generate a complete, self-contained HTML version of each dashboard (Evergreen
-  first, then Pulse) from a single read-only Microsoft Graph call. No SharePoint site, SPFx package, data file or
-  write permission needed: run it, open the file, share it. The full tenantRain suite already does this for every
-  dashboard; this brings it to CE as the lightest way to try it.
+- **Standalone HTML dashboards:** generate a complete, self-contained HTML Message Center dashboard from a single
+  read-only Microsoft Graph call. **No app registration required** to create a Message Center dashboard. The
+  SharePoint and Copilot integration still needs single-file-scoped edit permissions, as it does today. The full
+  tenantRain suite already does this for every dashboard; Pulse would follow.
 - **Community samples:** submit the web part and Copilot component to the PnP SPFx samples, and the script to the PnP
   script samples.
 
