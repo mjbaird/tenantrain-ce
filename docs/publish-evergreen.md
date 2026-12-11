@@ -14,7 +14,30 @@ Automation, Azure Functions, a GitHub Actions runner, or your own machine.
 ./scripts/Publish-Evergreen.ps1 -UseSampleData -OutFile ./evergreen.json
 ```
 
-This writes the synthetic sample, with dates shifted to today, to a local file.
+This writes the synthetic sample, with dates shifted to today, to a local file. Add `-OutHtml ./evergreen.html` for
+the standalone dashboard below.
+
+## A standalone HTML dashboard
+
+```powershell
+./scripts/Publish-Evergreen.ps1 -OutHtml ./evergreen.html
+```
+
+This signs you in, reads Message Center once, and writes one self-contained HTML file: search, categories, services,
+grouping and sorting, the detail panel with deep links (`#mc=MC123456`), light and dark. It opens in any browser,
+makes no network requests of its own and needs no SharePoint site, package or Copilot.
+
+- **No app registration.** Without `-ClientId` the script signs in with Microsoft Graph PowerShell
+  (`Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`), asking for one delegated, read-only
+  permission: `ServiceMessage.Read.All`. The first time, an admin consents to that for the Microsoft Graph Command Line
+  Tools app. You need a role that can read Message Center (e.g. Message Center Reader). `-DeviceLogin` signs in with a
+  device code; `-Tenant` picks the tenant.
+- **With your own app** (`-ClientId`, a certificate or a managed identity, plus `-Tenant`), the same sign-in as the
+  sync is used, so it can run on a schedule.
+- `-DaysBack` and `-Services` apply. Add `-OutFile` to write `evergreen.json` alongside.
+- It's a **snapshot**: run it again to refresh. Anyone you give the file to can read those messages, so share it the
+  way you would share Message Center itself.
+- Message bodies are cleaned before display, and a Content-Security-Policy lets only the dashboard's own script run.
 
 ## Requirements
 
@@ -274,6 +297,7 @@ without writing.
 | `-Rebuild` | | Ignore the stored file; full pull |
 | `-UseSampleData` | | Publish the synthetic sample with dates shifted to now |
 | `-OutFile` | | Write locally instead of to SharePoint |
+| `-OutHtml` | | Write a standalone HTML dashboard (see above); no app registration needed |
 | `-Readers`, `-SyncAppId`, `-SyncAppDisplayName`, `-SyncScope`, `-MaxVersions`, `-SiteTitle`, `-PageName`, `-KeepSiteChrome` | | `-Install` only (`-SyncScope` default `File`, `-SiteTitle` default "TenantRain CE", `-PageName` default `evergreen`) |
 | `-ClientId` | | Interactive / device code / certificate sign-in |
 | `-CertificatePath` + `-CertificatePassword`, or `-Thumbprint` | | App-only certificate auth |

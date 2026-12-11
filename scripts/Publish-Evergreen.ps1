@@ -50,6 +50,14 @@
 .PARAMETER OutFile
     Write the JSON to this local path instead of SharePoint (dry runs and testing). This is the
     only option that touches local disk.
+.PARAMETER OutHtml
+    Write a standalone HTML dashboard to this local path: one self-contained file with the data
+    embedded (search, categories, services, detail panel, light and dark), which opens in any browser
+    without SharePoint, Copilot or a network connection. It is a snapshot; run again to refresh it.
+    Needs no app registration: with no -ClientId it signs in through Microsoft Graph PowerShell
+    (Microsoft.Graph.Authentication) with the one delegated, read-only permission ServiceMessage.Read.All,
+    and makes no other calls. Combine with -OutFile to write the JSON too, or with -UseSampleData
+    to try it offline.
 .PARAMETER Readers
     -Install only. Who can read the site: 'Everyone' (everyone except external users) and/or
     user or group login names / emails. Default: nobody added - Message Center is admin-only by
@@ -88,6 +96,11 @@
     No tenant needed: writes the sample data file locally.
 
 .EXAMPLE
+    ./Publish-Evergreen.ps1 -OutHtml ./evergreen.html
+    A standalone Message Center dashboard for your tenant, from one read-only Graph sign-in. No app
+    registration, no SharePoint.
+
+.EXAMPLE
     ./Publish-Evergreen.ps1 -Install -Tenant contoso -ClientId <app-id> -Readers Everyone -SyncAppId <sync-app-id>
     One-time setup as a SharePoint admin.
 
@@ -122,6 +135,7 @@ param(
     [switch]$Rebuild,
     [switch]$UseSampleData,
     [string]$OutFile,
+    [string]$OutHtml,
 
     [string[]]$Readers = @(),
     [string]$SyncAppId,
@@ -1009,6 +1023,38 @@ function Connect-Evergreen {
     $script:GetSharePointToken = { Get-PnPAccessToken -ResourceTypeName SharePoint }
 }
 
+function Test-EvergreenGraphOnly {
+    <# Local output (-OutFile / -OutHtml) with no app registration of your own: sign in through
+       Microsoft Graph PowerShell instead of PnP. #>
+    param([Parameter(Mandatory)][hashtable]$Auth)
+    $Auth.Mode -in 'Interactive', 'Device' -and -not $Auth.ClientId
+}
+
+function Connect-EvergreenGraph {
+    <# Delegated sign-in with Microsoft Graph PowerShell's own app registration, asking only for
+       ServiceMessage.Read.All (read Message Center). Nothing in SharePoint is touched. #>
+    param([Parameter(Mandatory)][hashtable]$Auth)
+    if (-not (Get-Module -ListAvailable -Name Microsoft.Graph.Authentication)) {
+        throw 'Microsoft.Graph.Authentication is required: Install-Module Microsoft.Graph.Authentication -Scope CurrentUser'
+    }
+    Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
+    $p = @{ Scopes = 'ServiceMessage.Read.All'; NoWelcome = $true }
+    if ($Auth.TenantDomain) { $p.TenantId = $Auth.TenantDomain }
+    if ($Auth.Mode -eq 'Device') { $p.UseDeviceCode = $true }
+    Connect-MgGraph @p
+    # Microsoft Graph PowerShell doesn't hand out its token directly; it is on the request of a
+    # Message Center read (which also checks the permission up front). Refreshed every 30 minutes.
+    $script:EvergreenMgToken = $null
+    $script:GetGraphToken = {
+        if (-not $script:EvergreenMgToken -or [DateTime]::UtcNow -gt $script:EvergreenMgToken.At.AddMinutes(30)) {
+            $r = Invoke-MgGraphRequest -Method GET -OutputType HttpResponseMessage `
+                -Uri 'https://graph.microsoft.com/v1.0/admin/serviceAnnouncement/messages?$top=1&$select=id'
+            $script:EvergreenMgToken = @{ Value = $r.RequestMessage.Headers.Authorization.Parameter; At = [DateTime]::UtcNow }
+        }
+        $script:EvergreenMgToken.Value
+    }
+}
+
 function Install-Evergreen {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$SiteUrl, [Parameter(Mandatory)][string]$LibraryName,
@@ -1114,6 +1160,328 @@ function Install-EvergreenPage {
 }
 
 # =====================================================================================
+# Standalone HTML dashboard (-OutHtml): one self-contained file, the data embedded, no requests
+# to anything once opened. Pure functions, so tests can render it without a tenant.
+# =====================================================================================
+
+function ConvertTo-EvergreenHtml {
+    <# The whole dashboard as one HTML document. Message bodies stay as Microsoft sent them and are
+       cleaned in the browser before display; a Content-Security-Policy with a per-file nonce
+       means only the dashboard's own script runs. #>
+    param([Parameter(Mandatory)]$Document, [string]$Title = 'Evergreen - M365 Message Center')
+    # '<' can't occur outside JSON strings, so escaping it everywhere keeps '</script>' and
+    # '<!--' in message text from ending the data block early.
+    $json = (ConvertTo-EvergreenJson $Document).Replace('<', '\u003c')
+    $nonce = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18))
+    $enc = { param([string]$t) [Net.WebUtility]::HtmlEncode($t) }
+    $generator = "Publish-Evergreen.ps1 $(Get-EvergreenVersion)"
+    # Data last: nothing inside it is ever treated as a placeholder.
+    (Get-EvergreenHtmlTemplate).Replace('{{NONCE}}', $nonce).Replace('{{TITLE}}', (& $enc $Title)).
+        Replace('{{GENERATOR}}', (& $enc $generator)).Replace('{{DATA}}', $json)
+}
+
+function Get-EvergreenHtmlTemplate {
+@'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{{NONCE}}'; img-src https: data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="{{GENERATOR}}">
+<title>{{TITLE}}</title>
+<style>
+:root{--mast-h:60px;--font:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",Consolas,monospace;--bg:#F3F4F7;--card:#fff;--line:#E7E9EE;--line-2:#DDE0E7;--ink:#191B21;--ink-2:#585F6C;--ink-3:#949AA6;--accent:#4B57DE;--accent-2:#3E49C4;--accent-ink:#fff;--accent-soft:#EDEEFD;--accent-line:#D3D7FA;--chip:#F1F3F6;--badge:#EDEFF3;--badge-ink:#727984;--nav:#161A27;--nav-ink:#fff;--risk:#D9553B;--ok:#1FB574;--warn:#9a6a08;--sh-sm:0 1px 2px rgba(17,24,39,.05),0 1px 3px rgba(17,24,39,.04);--sh-pop:0 18px 44px rgba(17,24,39,.18),0 6px 14px rgba(17,24,39,.08);--r:8px}
+html.dark{--bg:#0b1220;--card:#121b2c;--line:#1e2a3d;--line-2:#27354b;--ink:#e6eaf2;--ink-2:#a6b0c2;--ink-3:#6f7b90;--accent:#7c86ff;--accent-2:#9aa2ff;--accent-ink:#0b1220;--accent-soft:#1b2342;--accent-line:#2c3768;--chip:#18233a;--badge:#1a2538;--badge-ink:#9aa6ba;--nav:#0d1522;--sh-pop:0 18px 44px rgba(0,0,0,.5)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;font-family:var(--font);font-size:14px;line-height:1.55;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.mast{position:sticky;top:0;z-index:50;background:var(--nav);color:var(--nav-ink);box-shadow:0 2px 8px rgba(0,0,0,.22)}
+.mast-in{max-width:1460px;margin:0 auto;padding:0 24px;height:var(--mast-h);display:flex;align-items:center;gap:16px}
+.logo{font-weight:700;font-size:1.25rem;letter-spacing:-.01em;white-space:nowrap}.logo span{color:#7ea6ff}
+.div{width:1px;height:22px;background:rgba(255,255,255,.18)}
+.app{display:flex;align-items:center;gap:8px;white-space:nowrap}.app b{font-size:1.05rem}.app small{opacity:.7;font-size:.8rem}
+.pulse{width:9px;height:9px;border-radius:50%;background:#34c178}
+.search{flex:1;max-width:520px;margin-left:auto;position:relative}
+.search input{width:100%;height:36px;border-radius:7px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:var(--nav-ink);padding:0 12px 0 34px;font:inherit;outline:none}
+.search input::placeholder{color:rgba(255,255,255,.55)}.search input:focus{border-color:#7ea6ff;background:rgba(255,255,255,.12)}
+.search svg{position:absolute;left:11px;top:11px;opacity:.6}
+.updated{font-size:.8rem;opacity:.75;white-space:nowrap}
+.icon-btn{border:1px solid rgba(255,255,255,.18);background:transparent;color:var(--nav-ink);border-radius:7px;height:32px;padding:0 10px;cursor:pointer;font-size:.8rem}
+.icon-btn:hover{background:rgba(255,255,255,.1)}
+.layout{max-width:1460px;margin:0 auto;padding:20px 24px;display:flex;gap:20px;align-items:flex-start}
+.rail{position:sticky;top:calc(var(--mast-h) + 20px);flex:0 0 262px;max-height:calc(100vh - var(--mast-h) - 40px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-sm);padding:12px}
+.rail h3{margin:14px 4px 6px;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}.rail h3:first-child{margin-top:2px}
+.seg{display:flex;background:var(--chip);border-radius:7px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:5px;padding:4px 6px;font-size:.78rem;cursor:pointer;color:var(--ink-2)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh-sm);font-weight:600}
+.facet{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:5px 6px;border-radius:6px;cursor:pointer;text-align:left;font-size:.84rem;color:var(--ink)}
+.facet:hover{background:var(--chip)}.facet.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.facet .n{margin-left:auto;font-size:.72rem;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.facet .box{width:14px;height:14px;flex:none;border:1.5px solid var(--line-2);border-radius:4px}
+.facet.on .box{background:var(--accent);border-color:var(--accent)}
+.reset{margin-top:12px;width:100%;border:1px solid var(--line-2);background:var(--card);border-radius:7px;padding:7px;cursor:pointer;font-size:.84rem;color:var(--ink-2)}
+.reset:hover{border-color:var(--accent);color:var(--accent)}
+.main{flex:1;min-width:0}
+.summary{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;margin-bottom:16px;box-shadow:var(--sh-sm);color:var(--ink-2)}
+.summary b{color:var(--ink)}
+.sample{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--warn);color:#fff}
+.group{margin-bottom:18px}
+.ghead{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:6px 2px;cursor:pointer;font-size:1rem;font-weight:600;color:var(--ink);text-align:left}
+.ghead .car{font-size:.7rem;color:var(--ink-3);transition:transform .12s}.group.closed .car{transform:rotate(-90deg)}
+.ghead .n{font-size:.72rem;font-weight:600;background:var(--badge);color:var(--badge-ink);border-radius:999px;padding:1px 8px}
+.group.closed .rows{display:none}
+.row{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:var(--r);padding:11px 16px;margin-top:8px;cursor:pointer;box-shadow:var(--sh-sm)}
+.row:hover{border-color:var(--accent-line)}.row.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.r1{display:flex;align-items:center;gap:10px;min-width:0}
+.mid{font-family:var(--mono);font-size:.76rem;color:var(--ink-3);flex:none}
+.sev{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}.sev.high{background:#e8a33d}.sev.critical{background:var(--risk)}
+.ttl{font-weight:600;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.r2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:4px;font-size:.78rem;color:var(--ink-2)}
+.act{color:var(--risk);font-weight:600}
+.badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:.62rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;line-height:1.55;white-space:nowrap;background:var(--badge);color:var(--badge-ink);border:1px solid var(--line-2)}
+.badge.major{background:var(--nav);color:#fff;border-color:var(--nav)}
+.svc{display:inline-block;font-size:.68rem;font-weight:600;padding:1px 6px;border-radius:3px;background:var(--chip);color:var(--ink-2);border:1px solid var(--line-2)}
+.empty{padding:40px 12px;text-align:center;color:var(--ink-3)}
+.foot{margin:28px 0 8px;font-size:.74rem;color:var(--ink-3);text-align:center}
+.scrim{position:fixed;inset:var(--mast-h) 0 0 0;background:rgba(17,20,28,.42);z-index:60}
+.drawer{position:fixed;top:var(--mast-h);right:0;bottom:0;width:min(920px,96vw);background:var(--card);box-shadow:var(--sh-pop);z-index:61;display:flex;flex-direction:column}
+.dhead{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dhead h2{margin:3px 0 0;font-size:1.05rem;line-height:1.3}
+.dhead .tools{margin-left:auto;display:flex;gap:8px}
+.btn{height:32px;border-radius:7px;border:1px solid var(--line-2);background:var(--card);color:var(--ink-2);padding:0 10px;cursor:pointer;font-size:.8rem;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.dbody{overflow-y:auto;padding:16px 18px 28px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:10px;font-size:.82rem;color:var(--ink-2)}.facts b{color:var(--ink);font-weight:600}
+.open{display:inline-flex;margin:6px 0 14px;font-size:.86rem;color:var(--accent);text-decoration:none;font-weight:500}.open:hover{text-decoration:underline}
+.body{font-size:.9rem;overflow-wrap:anywhere}.body img{max-width:100%;height:auto}.body a{color:var(--accent)}
+.body table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto;margin:4px 0 12px;font-size:.82rem}
+.body th,.body td{padding:7px 9px;border-bottom:1px solid var(--line-2);text-align:left;vertical-align:top}.body th{background:var(--chip)}
+.body pre{max-width:100%;overflow-x:auto}.body code{font-family:var(--mono);font-size:.82em}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--nav);color:#fff;padding:9px 16px;border-radius:22px;font-size:.8rem;font-weight:600;z-index:90;opacity:0;transition:opacity .18s;pointer-events:none}.toast.show{opacity:1}
+[hidden]{display:none!important}
+@media (max-width:900px){.layout{flex-direction:column;padding:12px}.rail{position:static;width:100%;flex:none;max-height:none}.mast-in{padding:0 12px;gap:10px}.app small,.updated,.div{display:none}}
+@media print{.mast,.rail,.scrim,.drawer,.toast{display:none!important}.layout{display:block}.group.closed .rows{display:block}.row{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body>
+<header class="mast"><div class="mast-in">
+  <div class="logo">tenant<span>Rain</span></div><div class="div"></div>
+  <div class="app"><i class="pulse"></i><b>Evergreen</b><small>M365 Message Center</small></div>
+  <label class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search messages..." aria-label="Search messages" autocomplete="off"></label>
+  <span class="updated" id="updated"></span>
+  <button class="icon-btn" id="theme" type="button" title="Light or dark">Dark</button>
+</div></header>
+<div class="layout">
+  <aside class="rail" aria-label="Filters">
+    <h3>Group by</h3><div class="seg" id="group"><button type="button" data-v="service">Service</button><button type="button" data-v="none">None</button></div>
+    <h3>Sort</h3><div class="seg" id="sort"><button type="button" data-v="newest">Newest</button><button type="button" data-v="oldest">Oldest</button><button type="button" data-v="actby">Act by</button></div>
+    <h3>Categories</h3><div id="tabs"></div>
+    <h3>Services</h3><div id="services"></div>
+    <button class="reset" id="reset" type="button">Reset filters</button>
+  </aside>
+  <main class="main">
+    <div class="summary" id="summary"></div>
+    <div id="list"></div>
+    <footer class="foot" id="foot"></footer>
+  </main>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<section class="drawer" id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="dtitle">
+  <div class="dhead"><div><div class="mid" id="did"></div><h2 id="dtitle"></h2></div>
+    <div class="tools"><button class="btn" id="copy" type="button">Copy link</button><button class="btn" id="close" type="button" aria-label="Close">&#x2715;</button></div></div>
+  <div class="dbody"><div class="facts" id="dfacts"></div><div id="dbadges"></div><a class="open" id="dopen" target="_blank" rel="noopener noreferrer">Open in the Microsoft 365 admin center &#x2197;</a><div class="body" id="dbody"></div></div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+<script type="application/json" id="evergreen-data">{{DATA}}</script>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  var doc = JSON.parse(document.getElementById('evergreen-data').textContent);
+  var msgs = doc.messages || [];
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function day(s) { return s ? String(s).slice(0, 10) : ''; }
+  function longDate(s) { var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
+  var store = { get: function (k, d) { try { return localStorage.getItem('evg-html-' + k) || d; } catch (e) { return d; } },
+                set: function (k, v) { try { localStorage.setItem('evg-html-' + k, v); } catch (e) { /* private mode */ } } };
+
+  // Message bodies are HTML from Microsoft: keep a small set of tags and attributes, drop the rest.
+  var KEEP = /^(P|BR|B|STRONG|I|EM|U|S|SUB|SUP|UL|OL|LI|A|CODE|PRE|BLOCKQUOTE|HR|H[1-6]|TABLE|THEAD|TBODY|TFOOT|TR|TH|TD|CAPTION|SPAN|DIV|IMG|DL|DT|DD)$/;
+  var DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|FORM|INPUT|BUTTON|TEXTAREA|SELECT|TEMPLATE|SVG|MATH|LINK|META|NOSCRIPT|FRAME|FRAMESET|BASE)$/;
+  function clean(html) {
+    var src = new DOMParser().parseFromString('<body>' + String(html || '') + '</body>', 'text/html').body;
+    var out = document.createDocumentFragment();
+    (function walk(from, to) {
+      for (var n = from.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.nodeValue)); continue; }
+        if (n.nodeType !== 1 || DROP.test(n.tagName)) continue;
+        if (!KEEP.test(n.tagName)) { walk(n, to); continue; }
+        var c = document.createElement(n.tagName.toLowerCase());
+        if (n.tagName === 'A') {
+          var href = n.getAttribute('href') || '';
+          if (/^(https?:|mailto:)/i.test(href.trim())) { c.setAttribute('href', href.trim()); c.setAttribute('target', '_blank'); c.setAttribute('rel', 'noopener noreferrer'); }
+        } else if (n.tagName === 'IMG') {
+          var s = (n.getAttribute('src') || '').trim();
+          if (!/^https:/i.test(s)) continue;
+          c.setAttribute('src', s); c.setAttribute('alt', n.getAttribute('alt') || ''); c.setAttribute('loading', 'lazy');
+        } else if (/^T[HD]$/.test(n.tagName)) {
+          ['colspan', 'rowspan'].forEach(function (a) { var v = n.getAttribute(a); if (v && /^\d{1,3}$/.test(v)) c.setAttribute(a, v); });
+        }
+        walk(n, c); to.appendChild(c);
+      }
+    })(src, out);
+    return out;
+  }
+
+  var tabDefs = (doc.tabDefs || []).filter(function (t) { return t.key !== 'all'; });
+  var state = { q: '', tabs: [], services: [], group: store.get('group', 'service'), sort: store.get('sort', 'newest'), open: null, closed: {} };
+  function inTab(m, key) {
+    if (key === 'major') return !!m.isMajor;
+    if (key === 'critical-high') return m.severity === 'high' || m.severity === 'critical' || !!m.actionRequired;
+    return (m.tags || []).some(function (t) { return String(t).toLowerCase() === key; });
+  }
+  var hay = {};
+  msgs.forEach(function (m) {
+    var tmp = new DOMParser().parseFromString(m.body || '', 'text/html').body.textContent || '';
+    hay[m.id] = [m.id, m.title, (m.services || []).join(' '), (m.tags || []).join(' '), tmp].join(' ').toLowerCase();
+  });
+  function matches(m, skip) {
+    if (state.q) { var words = state.q.toLowerCase().split(/\s+/).filter(Boolean); for (var i = 0; i < words.length; i++) if (hay[m.id].indexOf(words[i]) < 0) return false; }
+    if (skip !== 'tabs' && state.tabs.length && !state.tabs.some(function (k) { return inTab(m, k); })) return false;
+    if (skip !== 'services' && state.services.length && !(m.services || []).some(function (s) { return state.services.indexOf(s) >= 0; })) return false;
+    return true;
+  }
+  function sorted(list) {
+    var by = state.sort;
+    return list.slice().sort(function (a, b) {
+      if (by === 'actby') {
+        var x = a.actionRequired || '9999', y = b.actionRequired || '9999';
+        if (x !== y) return x < y ? -1 : 1;
+      }
+      var c = (a.lastModified || '') < (b.lastModified || '') ? -1 : (a.lastModified || '') > (b.lastModified || '') ? 1 : 0;
+      return by === 'oldest' ? c : -c;
+    });
+  }
+
+  function seg(id, key) {
+    Array.prototype.forEach.call($(id).children, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-v') === state[key]);
+      b.onclick = function () { state[key] = b.getAttribute('data-v'); store.set(key, state[key]); render(); };
+    });
+  }
+  function facets(container, items, key, count) {
+    var box = $(container); box.textContent = '';
+    items.forEach(function (it) {
+      var on = state[key].indexOf(it.value) >= 0;
+      var b = el('button', 'facet' + (on ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+      b.appendChild(el('i', 'box')); b.appendChild(el('span', null, it.label)); b.appendChild(el('span', 'n', String(count(it.value))));
+      b.onclick = function () { var a = state[key], i = a.indexOf(it.value); if (i >= 0) a.splice(i, 1); else a.push(it.value); render(); };
+      box.appendChild(b);
+    });
+  }
+
+  function row(m) {
+    var r = el('button', 'row' + (state.open === m.id ? ' sel' : '')); r.type = 'button';
+    var r1 = el('div', 'r1'); r1.appendChild(el('span', 'mid', m.id)); r1.appendChild(el('i', 'sev ' + (m.severity || ''))); r1.appendChild(el('span', 'ttl', m.title));
+    var r2 = el('div', 'r2');
+    r2.appendChild(el('span', null, 'Published ' + day(m.start || m.lastModified) + ' · Updated ' + day(m.lastModified)));
+    if (m.actionRequired) r2.appendChild(el('span', 'act', 'Act by ' + day(m.actionRequired)));
+    if (m.isMajor) r2.appendChild(el('span', 'badge major', 'Major'));
+    (m.services || []).slice(0, 3).forEach(function (s) { r2.appendChild(el('span', 'svc', s)); });
+    r.appendChild(r1); r.appendChild(r2);
+    r.onclick = function () { openMsg(m.id); };
+    return r;
+  }
+
+  function render() {
+    seg('group', 'group'); seg('sort', 'sort');
+    facets('tabs', tabDefs.map(function (t) { return { value: t.key, label: t.label }; }), 'tabs',
+      function (k) { return msgs.filter(function (m) { return matches(m, 'tabs') && inTab(m, k); }).length; });
+    facets('services', (doc.services || []).map(function (s) { return { value: s, label: s }; }), 'services',
+      function (s) { return msgs.filter(function (m) { return matches(m, 'services') && (m.services || []).indexOf(s) >= 0; }).length; });
+
+    var shown = sorted(msgs.filter(function (m) { return matches(m); }));
+    var svc = {}; shown.forEach(function (m) { svc[m.service] = 1; });
+    var sum = $('summary'); sum.textContent = '';
+    [['', String(msgs.length)], [' total messages · showing ', null], ['', String(shown.length)], [' across ' + Object.keys(svc).length + ' services · ', null],
+     ['', String(shown.filter(function (m) { return m.isMajor; }).length)], [' major updates', null]].forEach(function (p) {
+      sum.appendChild(p[1] === null ? document.createTextNode(p[0]) : el('b', null, p[1]));
+    });
+    if (doc.meta && doc.meta.sample) sum.appendChild(el('span', 'sample', 'Sample data'));
+
+    var list = $('list'); list.textContent = '';
+    var groups = [];
+    if (state.group === 'service') {
+      var byKey = {};
+      shown.forEach(function (m) { if (!byKey[m.service]) { byKey[m.service] = []; groups.push({ key: m.service, items: byKey[m.service] }); } byKey[m.service].push(m); });
+      groups.sort(function (a, b) { return a.key.localeCompare(b.key); });
+    } else groups.push({ key: '', items: shown });
+    var filtering = !!(state.q || state.tabs.length || state.services.length);
+    groups.forEach(function (g) {
+      var box = el('section', 'group' + (g.key && !filtering && state.closed[g.key] ? ' closed' : ''));
+      if (g.key) {
+        var h = el('button', 'ghead'); h.type = 'button';
+        h.appendChild(el('span', 'car', '▼')); h.appendChild(el('span', null, g.key)); h.appendChild(el('span', 'n', String(g.items.length)));
+        h.onclick = function () { state.closed[g.key] = !state.closed[g.key]; box.classList.toggle('closed'); };
+        box.appendChild(h);
+      }
+      var rows = el('div', 'rows'); g.items.forEach(function (m) { rows.appendChild(row(m)); }); box.appendChild(rows);
+      list.appendChild(box);
+    });
+    if (!shown.length) list.appendChild(el('div', 'empty', 'No messages match these filters.'));
+  }
+
+  function openMsg(id) {
+    var m = msgs.filter(function (x) { return x.id === id; })[0];
+    state.open = m ? m.id : null;
+    $('drawer').hidden = $('scrim').hidden = !m;
+    if (!m) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); render(); return; }
+    $('did').textContent = m.id; $('dtitle').textContent = m.title;
+    var f = $('dfacts'); f.textContent = '';
+    [['Severity', m.severity], ['Published', day(m.start)], ['Updated', day(m.lastModified)], ['Act by', day(m.actionRequired)], ['Ends', day(m.end)], ['Services', (m.services || []).join(', ')]]
+      .forEach(function (p) { if (!p[1]) return; var s = el('span', p[0] === 'Act by' ? 'act' : null, p[0] + ' '); s.appendChild(el('b', null, p[1])); f.appendChild(s); });
+    var b = $('dbadges'); b.textContent = '';
+    if (m.isMajor) b.appendChild(el('span', 'badge major', 'Major'));
+    (m.tags || []).forEach(function (t) { b.appendChild(el('span', 'badge', t)); b.appendChild(document.createTextNode(' ')); });
+    var a = $('dopen'); if (/^https:/i.test(m.url || '')) { a.href = m.url; a.hidden = false; } else a.hidden = true;
+    var body = $('dbody'); body.textContent = ''; body.appendChild(clean(m.body));
+    $('drawer').querySelector('.dbody').scrollTop = 0;
+    history.replaceState(null, '', '#mc=' + encodeURIComponent(m.id));
+    render();
+    $('close').focus();
+  }
+
+  function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('show'); }, 1800); }
+  function setTheme(t) { document.documentElement.classList.toggle('dark', t === 'dark'); $('theme').textContent = t === 'dark' ? 'Light' : 'Dark'; store.set('theme', t); }
+
+  $('updated').textContent = doc.meta && doc.meta.generated ? 'Updated ' + longDate(doc.meta.generated) : '';
+  $('foot').textContent = 'Evergreen · TenantRain CE · ' + msgs.length + ' messages from the last ' + ((doc.meta && doc.meta.daysBack) || '?') + ' days · a snapshot: it does not update itself';
+  setTheme(store.get('theme', window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  $('theme').onclick = function () { setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); };
+  var qt; $('q').oninput = function (e) { clearTimeout(qt); qt = setTimeout(function () { state.q = e.target.value.trim(); render(); }, 120); };
+  $('reset').onclick = function () { state.q = ''; state.tabs = []; state.services = []; $('q').value = ''; render(); };
+  $('close').onclick = $('scrim').onclick = function () { openMsg(null); };
+  $('copy').onclick = function () {
+    var url = location.href.split('#')[0] + '#mc=' + encodeURIComponent(state.open || '');
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast('Link copied'); }, function () { toast(url); }); else toast(url);
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.open) openMsg(null);
+    if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); }
+  });
+  var link = /^#mc=([A-Za-z0-9]+)$/.exec(location.hash);
+  render();
+  if (link) openMsg(decodeURIComponent(link[1]));
+})();
+</script>
+</body>
+</html>
+'@
+}
+
+# =====================================================================================
 # Entry point. Dot-sourcing the script (tests) loads the functions without running it.
 # =====================================================================================
 
@@ -1135,19 +1503,26 @@ if ($UseSampleData) {
     $sample = Move-EvergreenSampleDate -Document (Read-EvergreenJsonText (Get-Content -Raw -LiteralPath $samplePath)) -Now ([DateTime]::UtcNow)
 }
 
-if ($OutFile) {
-    # Local output: sample needs no tenant at all; real data needs a Graph connection.
+if ($OutFile -or $OutHtml) {
+    # Local output: sample needs no tenant at all; real data is one full, read-only Message Center pull.
     $doc = if ($sample) { $sample } else {
-        if (-not $SiteUrl) { throw 'Real data needs -Tenant (or -SiteUrl) to connect. Use -UseSampleData for an offline run.' }
-        Connect-Evergreen -Url $SiteUrl -Auth $auth
+        if (Test-EvergreenGraphOnly -Auth $auth) {
+            Connect-EvergreenGraph -Auth $auth
+        } else {
+            if (-not $SiteUrl) { throw 'Signing in with -ClientId needs -Tenant (or -SiteUrl). Leave out -ClientId to sign in with Microsoft Graph PowerShell, or use -UseSampleData for an offline run.' }
+            Connect-Evergreen -Url $SiteUrl -Auth $auth
+        }
         (Get-EvergreenMergedDocument -DaysBack $DaysBack -Wanted $Services -Full).Document
     }
-    if ($PSCmdlet.ShouldProcess($OutFile, 'Write evergreen.json')) {
-        $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile)
-        [IO.File]::WriteAllText($full, (ConvertTo-EvergreenJson $doc -Pretty), [Text.UTF8Encoding]::new($false))
+    foreach ($out in @(
+            @{ Path = $OutFile; What = 'Write evergreen.json'; Text = { ConvertTo-EvergreenJson $doc -Pretty } }
+            @{ Path = $OutHtml; What = 'Write the HTML dashboard'; Text = { ConvertTo-EvergreenHtml -Document $doc } })) {
+        if (-not $out.Path -or -not $PSCmdlet.ShouldProcess($out.Path, $out.What)) { continue }
+        $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($out.Path)
+        [IO.File]::WriteAllText($full, (& $out.Text), [Text.UTF8Encoding]::new($false))
     }
     return [pscustomobject]@{ Status = 'WrittenToFile'; Added = $doc.meta.totalMessages; Updated = 0; Removed = 0
-                              Total = $doc.meta.totalMessages; Location = $OutFile }
+                              Total = $doc.meta.totalMessages; Location = (@($OutFile, $OutHtml) | Where-Object { $_ }) -join ', ' }
 }
 
 if (-not $SiteUrl) { throw 'Specify -Tenant (e.g. contoso) or -SiteUrl.' }
