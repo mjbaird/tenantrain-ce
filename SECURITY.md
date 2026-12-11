@@ -1,6 +1,11 @@
 # Security
 
-Please report security problems privately, by email to **michael@functionforward.com**, rather than as a GitHub issue.
+Please report security problems privately, not as a public GitHub issue:
+
+- **On GitHub:** [Report a vulnerability](https://github.com/mjbaird/tenantrain-ce/security/advisories/new) (Security
+  tab → *Report a vulnerability*). Only the maintainers see the report.
+- **By email:** **michael@functionforward.com**, if you'd rather not use GitHub.
+
 Include what you found, how to reproduce it, and what an attacker could do with it. You'll get an answer within a few
 working days.
 
