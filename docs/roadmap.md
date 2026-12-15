@@ -15,7 +15,7 @@ Released as v0.2.7.
 | Evergreen web part | Full-page Message Center dashboard: services, categories, search, sort, detail panel, sharing, light and dark themes, "new since your last visit" |
 | Evergreen Copilot component | The same dashboard inside Microsoft 365 Copilot, as a summary card or full screen, with *Ask Copilot about this* |
 | Truffle | The declarative agent that ties it together |
-| [Standalone HTML](publish-evergreen.md#a-standalone-html-dashboard) | Next release. `Publish-Evergreen.ps1 -OutHtml`: a self-contained Message Center dashboard from one read-only Graph sign-in, with no app registration and no SharePoint |
+| [Standalone HTML](publish-evergreen.md#a-standalone-html-dashboard) | From v0.2.8. `Publish-Evergreen.ps1 -OutHtml`: a self-contained Message Center dashboard from one read-only Graph sign-in, with no app registration and no SharePoint |
 | [Data contract](data-contract.md) | `evergreen.json`, schemaVersion 1, with a JSON Schema and a synthetic sample |
 
 Evergreen needs **no SharePoint lists**. Per-person settings (theme, last visit) stay in the browser.
