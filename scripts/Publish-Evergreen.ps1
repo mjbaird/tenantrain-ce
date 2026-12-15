@@ -1388,7 +1388,7 @@ button{font:inherit;color:inherit}
     var r = el('button', 'row' + (state.open === m.id ? ' sel' : '')); r.type = 'button';
     var r1 = el('div', 'r1'); r1.appendChild(el('span', 'mid', m.id)); r1.appendChild(el('i', 'sev ' + (m.severity || ''))); r1.appendChild(el('span', 'ttl', m.title));
     var r2 = el('div', 'r2');
-    r2.appendChild(el('span', null, 'Published ' + day(m.start || m.lastModified) + ' · Updated ' + day(m.lastModified)));
+    r2.appendChild(el('span', null, 'Published ' + day(m.start || m.lastModified) + ' \u00b7 Updated ' + day(m.lastModified)));
     if (m.actionRequired) r2.appendChild(el('span', 'act', 'Act by ' + day(m.actionRequired)));
     if (m.isMajor) r2.appendChild(el('span', 'badge major', 'Major'));
     (m.services || []).slice(0, 3).forEach(function (s) { r2.appendChild(el('span', 'svc', s)); });
@@ -1407,7 +1407,7 @@ button{font:inherit;color:inherit}
     var shown = sorted(msgs.filter(function (m) { return matches(m); }));
     var svc = {}; shown.forEach(function (m) { svc[m.service] = 1; });
     var sum = $('summary'); sum.textContent = '';
-    [['', String(msgs.length)], [' total messages · showing ', null], ['', String(shown.length)], [' across ' + Object.keys(svc).length + ' services · ', null],
+    [['', String(msgs.length)], [' total messages \u00b7 showing ', null], ['', String(shown.length)], [' across ' + Object.keys(svc).length + ' services \u00b7 ', null],
      ['', String(shown.filter(function (m) { return m.isMajor; }).length)], [' major updates', null]].forEach(function (p) {
       sum.appendChild(p[1] === null ? document.createTextNode(p[0]) : el('b', null, p[1]));
     });
@@ -1426,7 +1426,7 @@ button{font:inherit;color:inherit}
       var box = el('section', 'group' + (open ? '' : ' closed'));
       if (g.key) {
         var h = el('button', 'ghead'); h.type = 'button';
-        h.appendChild(el('span', 'car', '▼')); h.appendChild(el('span', null, g.key)); h.appendChild(el('span', 'n', String(g.items.length)));
+        h.appendChild(el('span', 'car', '\u25bc')); h.appendChild(el('span', null, g.key)); h.appendChild(el('span', 'n', String(g.items.length)));
         h.setAttribute('aria-expanded', String(open));
         h.onclick = function () { state.toggled[g.key] = !state.toggled[g.key]; var c = box.classList.toggle('closed'); h.setAttribute('aria-expanded', String(!c)); };
         box.appendChild(h);
@@ -1462,7 +1462,7 @@ button{font:inherit;color:inherit}
   function setTheme(t) { document.documentElement.classList.toggle('dark', t === 'dark'); $('theme').textContent = t === 'dark' ? 'Light' : 'Dark'; store.set('theme', t); }
 
   $('updated').textContent = doc.meta && doc.meta.generated ? 'Updated ' + longDate(doc.meta.generated) : '';
-  $('foot').textContent = 'Evergreen · TenantRain CE · ' + msgs.length + ' messages from the last ' + ((doc.meta && doc.meta.daysBack) || '?') + ' days · a snapshot: it does not update itself';
+  $('foot').textContent = 'Evergreen \u00b7 TenantRain CE \u00b7 ' + msgs.length + ' messages from the last ' + ((doc.meta && doc.meta.daysBack) || '?') + ' days \u00b7 a snapshot: it does not update itself';
   setTheme(store.get('theme', window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   $('theme').onclick = function () { setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); };
   var qt; $('q').oninput = function (e) { clearTimeout(qt); qt = setTimeout(function () { state.q = e.target.value.trim(); render(); }, 120); };
