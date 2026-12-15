@@ -99,11 +99,6 @@ republishes the agent as an update.
      `teams/truffle.zip`.
    - Then make the agent available to users under your Copilot agent policies.
    - `teams/truffle.zip` is only for the manual-packaging route Microsoft documents for special cases.
-   - In **Teams**, Truffle is also an app with an **Evergreen** personal tab: the full dashboard (the web part) without
-     Copilot. Chatting with Truffle stays in Copilot. The tab is declared in `copilot/manifest.json` because SPFx 1.24's
-     Sync to Teams uses the agent package instead of generating a Teams app for the web part; Microsoft's
-     [deployment guidance](https://learn.microsoft.com/en-us/sharepoint/dev/spfx/deployment-spfx-teams-solutions) says to
-     put the agent and the Teams parts in one package. Not yet confirmed on a tenant.
 
    > Copilot components are generally available with SPFx 1.24 (October 2026). These steps follow Microsoft's SPFx 1.24
    > documentation but **haven't been run against a tenant from this repo yet**. Confirm them on your first
