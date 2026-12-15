@@ -1336,7 +1336,9 @@ button{font:inherit;color:inherit}
   }
 
   var tabDefs = (doc.tabDefs || []).filter(function (t) { return t.key !== 'all'; });
-  var state = { q: '', tabs: [], services: [], group: store.get('group', 'service'), sort: store.get('sort', 'newest'), open: null, closed: {} };
+  var state = { q: '', tabs: [], services: [], group: store.get('group', 'service'), sort: store.get('sort', 'newest'), open: null, toggled: {} };
+  // Groups start collapsed, as in the web part; while searching or filtering they all open. A click flips one either way.
+  function isOpen(key, filtering) { return !!state.toggled[key] !== filtering; }
   function inTab(m, key) {
     if (key === 'major') return !!m.isMajor;
     if (key === 'critical-high') return m.severity === 'high' || m.severity === 'critical' || !!m.actionRequired;
@@ -1420,11 +1422,13 @@ button{font:inherit;color:inherit}
     } else groups.push({ key: '', items: shown });
     var filtering = !!(state.q || state.tabs.length || state.services.length);
     groups.forEach(function (g) {
-      var box = el('section', 'group' + (g.key && !filtering && state.closed[g.key] ? ' closed' : ''));
+      var open = !g.key || isOpen(g.key, filtering);
+      var box = el('section', 'group' + (open ? '' : ' closed'));
       if (g.key) {
         var h = el('button', 'ghead'); h.type = 'button';
         h.appendChild(el('span', 'car', '▼')); h.appendChild(el('span', null, g.key)); h.appendChild(el('span', 'n', String(g.items.length)));
-        h.onclick = function () { state.closed[g.key] = !state.closed[g.key]; box.classList.toggle('closed'); };
+        h.setAttribute('aria-expanded', String(open));
+        h.onclick = function () { state.toggled[g.key] = !state.toggled[g.key]; var c = box.classList.toggle('closed'); h.setAttribute('aria-expanded', String(!c)); };
         box.appendChild(h);
       }
       var rows = el('div', 'rows'); g.items.forEach(function (m) { rows.appendChild(row(m)); }); box.appendChild(rows);
@@ -1438,6 +1442,7 @@ button{font:inherit;color:inherit}
     state.open = m ? m.id : null;
     $('drawer').hidden = $('scrim').hidden = !m;
     if (!m) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); render(); return; }
+    if (!isOpen(m.service, !!(state.q || state.tabs.length || state.services.length))) state.toggled[m.service] = !state.toggled[m.service];
     $('did').textContent = m.id; $('dtitle').textContent = m.title;
     var f = $('dfacts'); f.textContent = '';
     [['Severity', m.severity], ['Published', day(m.start)], ['Updated', day(m.lastModified)], ['Act by', day(m.actionRequired)], ['Ends', day(m.end)], ['Services', (m.services || []).join(', ')]]
@@ -1471,9 +1476,13 @@ button{font:inherit;color:inherit}
     if (e.key === 'Escape' && state.open) openMsg(null);
     if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); }
   });
-  var link = /^#mc=([A-Za-z0-9]+)$/.exec(location.hash);
+  function followLink() {
+    var link = /^#mc=([A-Za-z0-9]+)$/.exec(location.hash);
+    if (link && link[1] !== state.open) openMsg(decodeURIComponent(link[1]));
+  }
+  window.addEventListener('hashchange', followLink);
   render();
-  if (link) openMsg(decodeURIComponent(link[1]));
+  followLink();
 })();
 </script>
 </body>

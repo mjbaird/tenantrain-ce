@@ -24,7 +24,7 @@ the standalone dashboard below.
 ```
 
 This signs you in, reads Message Center once, and writes one self-contained HTML file: search, categories, services,
-grouping and sorting, the detail panel with deep links (`#mc=MC123456`), light and dark. It opens in any browser,
+grouping (services start collapsed) and sorting, the detail panel with deep links (`#mc=MC123456`), light and dark. It opens in any browser,
 makes no network requests of its own and needs no SharePoint site, package or Copilot.
 
 - **No app registration.** Without `-ClientId` the script signs in with Microsoft Graph PowerShell
