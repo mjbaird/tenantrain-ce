@@ -1275,7 +1275,7 @@ button{font:inherit;color:inherit}
 </div></header>
 <div class="layout">
   <aside class="rail" aria-label="Filters">
-    <h3>Group by</h3><div class="seg" id="group"><button type="button" data-v="service">Service</button><button type="button" data-v="none">None</button></div>
+    <h3>Group by</h3><div class="seg" id="group"><button type="button" data-v="service">Service</button><button type="button" data-v="category">Category</button><button type="button" data-v="none">None</button></div>
     <h3>Sort</h3><div class="seg" id="sort"><button type="button" data-v="newest">Newest</button><button type="button" data-v="oldest">Oldest</button><button type="button" data-v="actby">Act by</button></div>
     <h3>Categories</h3><div id="tabs"></div>
     <h3>Services</h3><div id="services"></div>
@@ -1337,8 +1337,18 @@ button{font:inherit;color:inherit}
 
   var tabDefs = (doc.tabDefs || []).filter(function (t) { return t.key !== 'all'; });
   var state = { q: '', tabs: [], services: [], group: store.get('group', 'service'), sort: store.get('sort', 'newest'), open: null, toggled: {} };
-  // Groups start collapsed, as in the web part; while searching or filtering they all open. A click flips one either way.
-  function isOpen(key, filtering) { return !!state.toggled[key] !== filtering; }
+  // Groups start collapsed, as in the web part, also while searching or filtering: the headers
+  // and counts show where the matches are. A click opens one; opening a message opens its group.
+  function isOpen(key) { return !!state.toggled[key]; }
+  // One category per message, the web part's rule (model.ts categoryOf).
+  function categoryOf(m) {
+    if (inTab(m, 'critical-high')) return 'Urgent';
+    if (m.isMajor) return 'Major update';
+    var tags = m.tags || [];
+    if (tags.some(function (t) { return String(t).toLowerCase() === 'user impact'; })) return 'User impact';
+    return tags.length ? String(tags[0]) : 'Uncategorized';
+  }
+  function groupKey(m) { return state.group === 'category' ? categoryOf(m) : m.service; }
   function inTab(m, key) {
     if (key === 'major') return !!m.isMajor;
     if (key === 'critical-high') return m.severity === 'high' || m.severity === 'critical' || !!m.actionRequired;
@@ -1415,14 +1425,15 @@ button{font:inherit;color:inherit}
 
     var list = $('list'); list.textContent = '';
     var groups = [];
-    if (state.group === 'service') {
+    if (state.group !== 'none') {
       var byKey = {};
-      shown.forEach(function (m) { if (!byKey[m.service]) { byKey[m.service] = []; groups.push({ key: m.service, items: byKey[m.service] }); } byKey[m.service].push(m); });
-      groups.sort(function (a, b) { return a.key.localeCompare(b.key); });
+      shown.forEach(function (m) { var k = groupKey(m); if (!byKey[k]) { byKey[k] = []; groups.push({ key: k, items: byKey[k] }); } byKey[k].push(m); });
+      var order = ['Urgent', 'Major update', 'User impact'].concat(tabDefs.map(function (t) { return t.label; }));
+      var rank = function (k) { if (state.group !== 'category') return 0; var i = order.indexOf(k); return k === 'Uncategorized' ? 1e6 : i < 0 ? 1e5 : i; };
+      groups.sort(function (a, b) { return rank(a.key) - rank(b.key) || a.key.localeCompare(b.key); });
     } else groups.push({ key: '', items: shown });
-    var filtering = !!(state.q || state.tabs.length || state.services.length);
     groups.forEach(function (g) {
-      var open = !g.key || isOpen(g.key, filtering);
+      var open = !g.key || isOpen(g.key);
       var box = el('section', 'group' + (open ? '' : ' closed'));
       if (g.key) {
         var h = el('button', 'ghead'); h.type = 'button';
@@ -1442,7 +1453,7 @@ button{font:inherit;color:inherit}
     state.open = m ? m.id : null;
     $('drawer').hidden = $('scrim').hidden = !m;
     if (!m) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); render(); return; }
-    if (!isOpen(m.service, !!(state.q || state.tabs.length || state.services.length))) state.toggled[m.service] = !state.toggled[m.service];
+    if (state.group !== 'none') state.toggled[groupKey(m)] = true;
     $('did').textContent = m.id; $('dtitle').textContent = m.title;
     var f = $('dfacts'); f.textContent = '';
     [['Severity', m.severity], ['Published', day(m.start)], ['Updated', day(m.lastModified)], ['Act by', day(m.actionRequired)], ['Ends', day(m.end)], ['Services', (m.services || []).join(', ')]]
