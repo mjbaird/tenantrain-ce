@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { ILoadResult } from '../dataSource';
 import { CONVENTION_PATH } from '../dataSource';
 import {
-  type IFilters, type GroupMode, type SortMode, EMPTY_FILTERS, facetCounts, groupMessages, hasActiveFilters,
+  type IFilters, type GroupMode, type SortMode, EMPTY_FILTERS, categoryOf, facetCounts, groupMessages,
   matchesFilters, searchText, sortMessages
 } from '../model';
 import { isDarkTheme, prefs } from '../prefs';
@@ -143,6 +143,13 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
 
   const selected = selectedId ? messages.filter((m) => m.id === selectedId)[0] : undefined;
   React.useEffect(() => { if (onOpenChange) onOpenChange(selected); }, [selected, onOpenChange]);
+  // Opening a message (a click, a deep link, Copilot) opens its group, so the row is there
+  // behind the drawer and after it closes.
+  React.useEffect(() => {
+    if (!selected || group === 'none') return;
+    const key = group === 'service' ? selected.service : categoryOf(selected);
+    setOpenGroups((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+  }, [selected, group]);
   const close = React.useCallback(() => setSelectedId(undefined), []);
   const openMsg = React.useCallback((id: string) => setSelectedId(id), []);
 
@@ -159,9 +166,9 @@ export const EvergreenApp: React.FC<IEvergreenAppProps> = ({ load, defaultTheme,
   const shownServices = new Set<string>();
   visible.forEach((m) => shownServices.add(m.service));
   const shownMajor = visible.filter((m) => m.isMajor).length;
-  const filtering = hasActiveFilters(filters);
-  // While searching or filtering, open every group so matches are visible.
-  const isOpen = (key: string): boolean => openGroups.has(key) !== filtering;
+  // Groups start collapsed, also when a search, filter or Copilot prompt narrows the list:
+  // the headers and their counts show where the matches are. A click opens one.
+  const isOpen = (key: string): boolean => openGroups.has(key);
 
   return (
     <div ref={rootRef} className={`evg-ce${isDarkTheme(theme) ? ' is-dark' : ''}`} data-theme={theme}>

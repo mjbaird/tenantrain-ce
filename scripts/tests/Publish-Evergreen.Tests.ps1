@@ -315,6 +315,54 @@ Describe 'Offline run: -UseSampleData -OutFile' {
     }
 }
 
+Describe 'Standalone HTML dashboard (-OutHtml)' {
+    It 'writes one self-contained file with the data embedded, and the JSON too' {
+        $html = Join-Path $TestDrive 'evergreen.html'
+        $json = Join-Path $TestDrive 'evergreen.json'
+        $r = & $ScriptPath -UseSampleData -OutHtml $html -OutFile $json
+        $r.Status | Should -Be 'WrittenToFile'
+        $r.Location | Should -Be "$json, $html"
+        $text = [IO.File]::ReadAllText($html)
+        $text | Should -BeLike '<!DOCTYPE html>*'
+        $text | Should -Not -Match '\{\{(DATA|NONCE|TITLE|GENERATOR)\}\}'
+        $text | Should -Not -Match '<(link|script)[^>]+(src|href)=' -Because 'nothing is loaded from elsewhere'
+        $m = [regex]::Match($text, '<script type="application/json" id="evergreen-data">(.*?)</script>', 'Singleline')
+        $m.Success | Should -BeTrue
+        (Read-EvergreenJsonText $m.Groups[1].Value).meta.totalMessages | Should -Be $Sample.meta.totalMessages
+        Test-Path $json | Should -BeTrue
+    }
+
+    It 'keeps message text from ending the data block or running script' {
+        $msg = ConvertTo-EvergreenStoredMessage ([pscustomobject]@{
+            id = 'MC1'; title = 'Bad </script><script>alert(1)</script>'; service = 'X'; services = @('X'); severity = 'normal'
+            isMajor = $false; tags = @(); lastModified = '2026-11-01T00:00:00Z'; url = 'https://example.invalid/'
+            body = '<img src=x onerror=alert(1)><!-- <script>alert(2)</script>' })
+        $doc = ConvertTo-EvergreenDocument -Messages @($msg) -Generated '2026-11-02T00:00:00Z' -DaysBack 90
+        $text = ConvertTo-EvergreenHtml -Document $doc -Title 'A <b>title</b>'
+        ([regex]::Matches($text, '<script')).Count | Should -Be 2 -Because 'only the data block and the dashboard script'
+        $text | Should -Match '<title>A &lt;b&gt;title&lt;/b&gt;</title>'
+        $nonce = [regex]::Match($text, "script-src 'nonce-([^']+)'").Groups[1].Value
+        $nonce | Should -Not -BeNullOrEmpty
+        $text | Should -Match ([regex]::Escape("<script nonce=`"$nonce`">"))
+        $m = [regex]::Match($text, '<script type="application/json" id="evergreen-data">(.*?)</script>', 'Singleline')
+        (Read-EvergreenJsonText $m.Groups[1].Value).messages[0].title | Should -Be $msg.title
+    }
+
+    It 'uses a new nonce for every file' {
+        $doc = ConvertTo-EvergreenDocument -Messages @() -Generated '2026-11-02T00:00:00Z' -DaysBack 90
+        $a = [regex]::Match((ConvertTo-EvergreenHtml -Document $doc), "nonce-([^']+)").Groups[1].Value
+        $b = [regex]::Match((ConvertTo-EvergreenHtml -Document $doc), "nonce-([^']+)").Groups[1].Value
+        $a | Should -Not -Be $b
+    }
+
+    It 'signs in without an app registration only when no -ClientId is given' {
+        Test-EvergreenGraphOnly -Auth @{ Mode = 'Interactive'; ClientId = $null } | Should -BeTrue
+        Test-EvergreenGraphOnly -Auth @{ Mode = 'Device'; ClientId = '' } | Should -BeTrue
+        Test-EvergreenGraphOnly -Auth @{ Mode = 'Interactive'; ClientId = 'abc' } | Should -BeFalse
+        Test-EvergreenGraphOnly -Auth @{ Mode = 'ManagedIdentity'; ClientId = $null } | Should -BeFalse
+    }
+}
+
 Describe 'Install-EvergreenPage (PnP mocked)' {
     BeforeAll {
         # PnP.PowerShell isn't installed in CI; stand-ins so Pester can mock them.

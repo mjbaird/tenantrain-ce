@@ -45,9 +45,16 @@ jobs:
       - name: Install Pester 5 and PSScriptAnalyzer if missing
         shell: pwsh
         run: |
-          Set-PSRepository PSGallery -InstallationPolicy Trusted
-          if (-not (Get-Module -ListAvailable Pester | Where-Object Version -ge '5.5.0')) { Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force }
-          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Scope CurrentUser -Force }
+          # Runner images usually have both. Only touch the gallery when something must be installed:
+          # some images (PowerShell 7.6) don't register PSGallery, so Set-PSRepository alone fails.
+          $needPester = -not (Get-Module -ListAvailable Pester | Where-Object Version -ge '5.5.0')
+          $needAnalyzer = -not (Get-Module -ListAvailable PSScriptAnalyzer)
+          if ($needPester -or $needAnalyzer) {
+            if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default }
+            Set-PSRepository PSGallery -InstallationPolicy Trusted
+          }
+          if ($needPester) { Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force }
+          if ($needAnalyzer) { Install-Module PSScriptAnalyzer -Scope CurrentUser -Force }
       - name: PSScriptAnalyzer (any finding fails the build)
         shell: pwsh
         run: |
