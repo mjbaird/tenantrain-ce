@@ -14,7 +14,7 @@ Every message has a **share menu** (⋮ on the row and in the detail drawer), th
 | Copy link | Copies `<this page>?env=WebView#mc=MC123456`. Opening it shows the page without SharePoint's suite bar and site header, filtered to that message with the message open. |
 | Copy summary | Copies rich text (bold `MC id \| title \| (services)` line, the message, a *View on dashboard* link) that pastes cleanly into Teams and Outlook. Images inside lists are moved so Teams doesn't drop them. |
 | Copy link to Admin Center | Copies the message's Microsoft 365 admin center link. |
-| Share to Teams | Copies the summary and opens your Teams channel to paste it. Shown only when **Teams channel link** is set in the web part settings. |
+| Share to Teams | Copies the summary and opens your Teams channel to paste it. Shown only when **Teams channel link** in the web part settings is a Teams link (teams.microsoft.com or teams.cloud.microsoft). |
 | Share via email | Opens a new email with the message details and both links. |
 
 The dashboard's *Chat with assignees* and *Discuss at admin call* need assignments and the review list, so they are suite-only.
