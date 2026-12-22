@@ -62,15 +62,19 @@ export function localDate(iso: JsonDate | undefined): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+
 /** Plain text of an HTML body, for search. */
 export function htmlToText(html: string): string {
   return String(html || '')
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
     // Block-level tags separate words; inline tags (<b>, <a>, <code>...) don't.
     .replace(/<\/?(p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|thead|tbody|blockquote|pre|hr)\b[^>]*>/gi, ' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/<[^>]*>/g, '')
+    // Whatever is left of a broken or nested tag ("<scr<script>ipt>") can't rebuild one.
+    .replace(/[<>]/g, ' ')
+    // One pass, so "&amp;lt;" becomes the text "&lt;", not "<".
+    .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (_: string, e: string) => ENTITIES[e])
     .replace(/\s+/g, ' ')
     .trim();
 }

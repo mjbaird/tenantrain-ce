@@ -42,6 +42,11 @@ export function summaryHeader(m: IEvergreenMessage, label: (s: string) => string
 
 /** mailto: link with the same subject/body layout as the dashboard. */
 export function emailHref(m: IEvergreenMessage, link: string): string {
+  return 'mailto:?' + emailQuery(m, link);
+}
+
+/** The subject=...&body=... part of the email link, already URL-encoded. */
+export function emailQuery(m: IEvergreenMessage, link: string): string {
   const svc = (m.services && m.services.length ? m.services : [m.service]).filter(Boolean).join(', ');
   const lines: string[] = [`[${m.id}] ${m.title || ''}`];
   if (svc) lines.push(`Service: ${svc}`);
@@ -55,7 +60,7 @@ export function emailHref(m: IEvergreenMessage, link: string): string {
   if (body) lines.push(body, '');
   lines.push(`View on dashboard: ${link}`);
   if (m.url) lines.push(`Open in Admin Center: ${m.url}`);
-  return 'mailto:?subject=' + encodeURIComponent(`[${m.id}] ${m.title || ''}`) + '&body=' + encodeURIComponent(lines.join('\n'));
+  return 'subject=' + encodeURIComponent(`[${m.id}] ${m.title || ''}`) + '&body=' + encodeURIComponent(lines.join('\n'));
 }
 
 /**
