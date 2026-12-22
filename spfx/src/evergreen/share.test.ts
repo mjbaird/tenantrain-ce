@@ -1,5 +1,5 @@
 import type { IEvergreenMessage } from './contract';
-import { deepLink, emailHref, parseDeepLink, summaryHeader, summaryHtml } from './share';
+import { deepLink, emailHref, parseDeepLink, summaryHeader, summaryHtml, teamsLink } from './share';
 import { svcLabel } from './model';
 
 const m: IEvergreenMessage = {
@@ -58,5 +58,20 @@ describe('emailHref', () => {
     const long = emailHref({ ...m, body: '<p>' + 'word '.repeat(400) + '</p>' }, 'https://x');
     const body = decodeURIComponent(/body=(.*)$/.exec(long)![1]);
     expect(body).toMatch(/word\.\.\.\n/);
+  });
+});
+
+describe('teamsLink', () => {
+  it('keeps Teams channel links and refuses anything else', () => {
+    const ch = 'https://teams.microsoft.com/l/channel/19%3Aabc%40thread.tacv2/General?groupId=g&tenantId=t';
+    expect(teamsLink(ch)).toBe(ch);
+    expect(teamsLink('https://TEAMS.microsoft.com/l/channel/x')).toBe('https://teams.microsoft.com/l/channel/x');
+    expect(teamsLink('https://teams.cloud.microsoft/l/channel/x')).toBe('https://teams.cloud.microsoft/l/channel/x');
+    expect(teamsLink('https://evil.example/l/channel/x')).toBeUndefined();
+    expect(teamsLink('https://teams.microsoft.com.evil.example/x')).toBeUndefined();
+    expect(teamsLink('http://teams.microsoft.com/l/channel/x')).toBeUndefined();
+    expect(teamsLink('mailto:someone@example.com')).toBeUndefined();
+    expect(teamsLink('')).toBeUndefined();
+    expect(teamsLink(undefined)).toBeUndefined();
   });
 });

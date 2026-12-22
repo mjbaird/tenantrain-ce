@@ -15,6 +15,22 @@ const DEEP_LINK_RE = /[?#&]mc=(MC\d+)/i;
  */
 export const DASHBOARD_LINK_PARAMS: Readonly<Record<string, string>> = { env: 'WebView' };
 
+/** Where "Share to Teams" may go: Teams itself (commercial, the new domain, GCC High, DoD). */
+const TEAMS_ORIGINS: readonly string[] = [
+  'https://teams.microsoft.com', 'https://teams.cloud.microsoft', 'https://gov.teams.microsoft.us', 'https://dod.teams.microsoft.us'
+];
+
+/**
+ * The Teams channel link rebuilt on a known Teams origin, or undefined if it isn't a Teams link.
+ * The setting is typed in by a page editor, so "Share to Teams" can't be pointed at another site.
+ */
+export function teamsLink(url: string | undefined): string | undefined {
+  let u: URL;
+  try { u = new URL(String(url || '')); } catch { return undefined; }
+  const origin = TEAMS_ORIGINS.filter((o) => o === u.origin.toLowerCase())[0];
+  return origin ? origin + u.pathname + u.search + u.hash : undefined;
+}
+
 /** Link back to this dashboard, opened on one message: <base>?env=WebView#mc=MC123456. */
 export function deepLink(id: string, baseUrl: string): string {
   let base = baseUrl.replace(/#.*$/, '');

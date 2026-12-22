@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { IEvergreenMessage } from '../contract';
 import { svcLabel } from '../model';
 import { sanitizeBody } from '../sanitize';
-import { copyRichSync, copyText, deepLink, emailQuery, summaryHeader, summaryHtml } from '../share';
+import { copyRichSync, copyText, deepLink, emailQuery, summaryHeader, summaryHtml, teamsLink } from '../share';
 import { Icon } from './Icon';
 import type { IconName } from '../icons';
 
@@ -24,6 +24,7 @@ export const ShareMenu: React.FC<IShareMenuProps> = ({ target, shareBaseUrl, tea
   const [pos, setPos] = React.useState<{ top: number; left: number } | undefined>();
   const m = target.message;
   const link = deepLink(m.id, shareBaseUrl);
+  const teamsUrl = teamsLink(teamsChannelUrl);
 
   // Fixed-position popover under (or above) its button; follows the button when the page
   // scrolls and closes once the button leaves the screen.
@@ -83,10 +84,10 @@ export const ShareMenu: React.FC<IShareMenuProps> = ({ target, shareBaseUrl, tea
       {m.url && item('share-admin', 'Copy link to Admin Center', () => {
         copyText(m.url).then((ok) => toast(ok ? `Admin Center link copied - ${m.id}` : 'Copy failed - browser blocked clipboard'), () => toast('Copy failed - browser blocked clipboard'));
       })}
-      {teamsChannelUrl && item('share-teams', 'Share to Teams', () => {
+      {teamsUrl && item('share-teams', 'Share to Teams', () => {
         // Copy synchronously, then open the channel on the same click so pop-up blockers allow it.
         const ok = copySummary();
-        if (openLink) openLink(teamsChannelUrl); else window.open(teamsChannelUrl, '_blank', 'noopener');
+        if (openLink) openLink(teamsUrl); else window.open(teamsUrl, '_blank', 'noopener');
         toast(ok ? 'Card copied - paste it into the channel' : 'Copy failed - select the message and press Ctrl+C');
       })}
       {item('share-mail', 'Share via email', () => {

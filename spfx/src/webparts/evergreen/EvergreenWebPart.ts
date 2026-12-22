@@ -10,6 +10,7 @@ import { EvergreenApp } from '../../evergreen/components/EvergreenApp';
 import { type ILoadResult, loadEvergreen } from '../../evergreen/dataSource';
 import type { IEvergreenDocument } from '../../evergreen/contract';
 import sample from '../../evergreen/evergreen.sample.json';
+import { teamsLink } from '../../evergreen/share';
 
 export interface IEvergreenWebPartProps {
   dataUrl: string;
@@ -30,7 +31,7 @@ export default class EvergreenWebPart extends BaseClientSideWebPart<IEvergreenWe
     if (!this._load) return;
     this._root.render(React.createElement(EvergreenApp, {
       load: this._load,
-      teamsChannelUrl: /^https:\/\//i.test(this.properties.teamsChannelUrl || '') ? this.properties.teamsChannelUrl : undefined,
+      teamsChannelUrl: teamsLink(this.properties.teamsChannelUrl),
       defaultTheme: 'light'
     }));
   }
