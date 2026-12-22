@@ -66,12 +66,19 @@ const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>'
 
 /** Plain text of an HTML body, for search. */
 export function htmlToText(html: string): string {
-  return String(html || '')
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
-    // Block-level tags separate words; inline tags (<b>, <a>, <code>...) don't.
-    .replace(/<\/?(p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|thead|tbody|blockquote|pre|hr)\b[^>]*>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    // Whatever is left of a broken or nested tag ("<scr<script>ipt>") can't rebuild one.
+  // Strip until nothing changes, so a nested tag ("<scr<script>ipt>") can't be rebuilt by the strip itself.
+  let text = String(html || '');
+  let previous: string;
+  do {
+    previous = text;
+    text = text
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+      // Block-level tags separate words; inline tags (<b>, <a>, <code>...) don't.
+      .replace(/<\/?(p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|thead|tbody|blockquote|pre|hr)\b[^>]*>/gi, ' ')
+      .replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text
+    // Whatever is left of a broken tag goes too.
     .replace(/[<>]/g, ' ')
     // One pass, so "&amp;lt;" becomes the text "&lt;", not "<".
     .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (_: string, e: string) => ENTITIES[e])
