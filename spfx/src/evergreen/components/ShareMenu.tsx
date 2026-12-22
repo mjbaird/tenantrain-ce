@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { IEvergreenMessage } from '../contract';
 import { svcLabel } from '../model';
 import { sanitizeBody } from '../sanitize';
-import { copyRichSync, copyText, deepLink, emailHref, summaryHeader, summaryHtml } from '../share';
+import { copyRichSync, copyText, deepLink, emailQuery, summaryHeader, summaryHtml } from '../share';
 import { Icon } from './Icon';
 import type { IconName } from '../icons';
 
@@ -90,7 +90,8 @@ export const ShareMenu: React.FC<IShareMenuProps> = ({ target, shareBaseUrl, tea
         toast(ok ? 'Card copied - paste it into the channel' : 'Copy failed - select the message and press Ctrl+C');
       })}
       {item('share-mail', 'Share via email', () => {
-        const href = emailHref(m, link);
+        // Always a mailto: link; the page URL only ever lands in its (encoded) query.
+        const href = 'mailto:?' + emailQuery(m, link);
         if (openLink) openLink(href); else window.location.href = href;
       })}
     </div>

@@ -101,6 +101,8 @@ describe('helpers', () => {
     expect(svcLabel('SharePoint Online')).toBe('SharePoint Online');
     expect(htmlToText('<p>A &amp; B</p><script>x()</script><b>C</b>')).toBe('A & B C');
     expect(htmlToText('<p>Run <code>Get-X</code> now.</p><ul><li>one</li><li>two</li></ul>')).toBe('Run Get-X now. one two');
+    expect(htmlToText('<p>&amp;lt;b&amp;gt; &lt;i&gt;</p>')).toBe('&lt;b&gt; <i>');
+    expect(htmlToText('<scr<script>x</script>ipt>alert(1)')).not.toMatch(/<script/i);
   });
   it('facetCounts counts every service a message lists', () => {
     const c = facetCounts([msg({ services: ['A', 'B'], service: 'A' }), msg({ id: 'MC2', services: ['B'], service: 'B' })], [], ['A', 'B']);
